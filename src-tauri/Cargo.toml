@@ -1,0 +1,15 @@
+[package]
+name = "easyarch"
+version = "0.8.7"
+edition = "2021"
+description = "Local circuit architecture editor"
+[build-dependencies]
+tauri-build = "2"
+[dependencies]
+tauri = "2"
+windows-sys = { version = "0.61", features = ["Win32_UI_Controls_Dialogs"] }
+tempfile = "3"
+serde_json = "1"
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

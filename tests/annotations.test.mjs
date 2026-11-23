@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  layoutText,
+  annotationEnd,
+  annotationTypes,
+  selectsAnnotation,
+} from "../web/annotations.mjs";
+import { blank, definition, graph, netlist, validate } from "../web/model.mjs";
+import { selectionBox } from "../web/marquee.mjs";
+
+test("marks round-trip on top and nested sheets without changing exported connectivity", () => {
+  const p = blank();
+  const d = definition("Inner");
+  d.body = graph();
+  p.defs.push(d);
+  const original = netlist(p);
+  for (const g of [p.root, d.body])
+    g.annotations = [...annotationTypes.keys()].map((kind) => ({
+      id: kind,
+      kind,
+      a: [16, 16],
+      b: annotationEnd(kind, [16, 16], [-16, -8], false),
+    }));
+  const loaded = validate(JSON.parse(JSON.stringify(p)));
+  assert.deepEqual(loaded, p);
+  assert.deepEqual(netlist(loaded), original);
+  p.root.annotations[0].b = [null, 8];
+  assert.throws(() => validate(p), /图形标记/);
+});
+
+test("crossing selects outlines and ignores empty shape interiors", () => {
+  const box = (a, b) =>
+    selectionBox({ x: a[0], y: a[1] }, { x: b[0], y: b[1] });
+  for (const kind of ["rect", "circle", "ellipse"]) {
+    const m = { id: "m", kind, a: [0, 0], b: [20, 20] };
+    assert.equal(selectsAnnotation(box([11, 11], [9, 9]), m), false);
+    assert.equal(selectsAnnotation(box([22, 11], [19, 9]), m), true);
+    assert.equal(selectsAnnotation(box([-1, -1], [21, 21]), m), true);
+  }
+});
+
+test("multi-line annotation editing keeps its rotated origin and is excluded from the netlist", () => {
+  const p = blank(),
+    before = netlist(p);
+  const m = layoutText(
+    {
+      id: "note",
+      kind: "text",
+      text: "clock\n域",
+      font: "Consolas",
+      size: 10,
+      color: "#556677",
+      angle: 90,
+      a: [40, 16],
+      b: [40, 16],
+    },
+    (line) => line.length * 6,
+  );
+  assert.deepEqual(m.a, [40, 16]);
+  assert.deepEqual(m.b, [15, 46]);
+  p.root.annotations = [m];
+  validate(JSON.parse(JSON.stringify(p)));
+  assert.deepEqual(netlist(p), before);
+  assert.deepEqual(layoutText({ ...m, text: "A" }, () => 8).a, m.a);
+});

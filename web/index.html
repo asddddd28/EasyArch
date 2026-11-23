@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>EasyArch · 架构工作台</title>
+    <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="themes.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><i data-i="arc"></i>EasyArch</div>
+      <span class="product">架构工作台</span>
+      <div class="head-actions">
+        <button id="settings-button" aria-haspopup="dialog">
+          <i data-i="settings"></i>设置
+        </button>
+        <button id="files">
+          <i data-i="folder"></i>工程<i data-i="down"></i></button
+        ><button id="save"><i data-i="save"></i>保存工程</button
+        ><button class="accent" id="export">
+          <i data-i="export"></i>导出网表
+        </button>
+      </div>
+    </header>
+    <main>
+      <aside class="library">
+        <div class="sect-title">
+          <h2>元件库</h2>
+          <i data-i="layers"></i>
+        </div>
+        <label class="search"
+          ><i data-i="search"></i
+          ><input id="search" placeholder="查找器件或模块"
+        /></label>
+        <div id="catalog"></div>
+        <button id="help" class="help">
+          <i data-i="keyboard"></i>操作指南与快捷键
+        </button>
+      </aside>
+      <section class="work">
+        <div class="project">
+          <div class="eyebrow"><span class="live"></span>本地工程</div>
+          <div class="project-line">
+            <h1 id="title"></h1>
+            <button class="iconbtn" id="rename" title="重命名工程">
+              <i data-i="edit"></i>
+            </button>
+          </div>
+        </div>
+        <nav>
+          <div id="crumb"></div>
+          <div class="history">
+            <button id="undo" title="撤销 Ctrl+Z"><i data-i="undo"></i></button
+            ><button id="redo" title="重做 Ctrl+Y">
+              <i data-i="redo"></i>
+            </button>
+          </div>
+        </nav>
+        <div id="board">
+          <div class="canvas-tag">
+            <span class="cross">⌖</span><span id="sheet"></span>
+          </div>
+          <svg
+            id="scene"
+            xmlns="http://www.w3.org/2000/svg"
+            role="application"
+            aria-label="电路设计画布"
+          >
+            <g id="world"></g>
+          </svg>
+          <div class="dock">
+            <button id="select" title="选择 (V)"><i data-i="cursor"></i></button
+            ><button id="wire-tool" title="导线 (L)">
+              <i data-i="wire"></i></button
+            ><button
+              id="mark-tool"
+              title="图形标记"
+              aria-label="图形标记"
+              aria-haspopup="menu"
+            >
+              <i data-i="shapes"></i></button
+            ><button id="text-tool" title="插入文字 (T)" aria-label="插入文字">
+              <i data-i="text"></i></button
+            ><button id="pan" title="平移 (H)"><i data-i="hand"></i></button
+            ><b></b
+            ><button id="smaller" title="缩小"><i data-i="minus"></i></button
+            ><span id="scale"></span
+            ><button id="larger" title="放大"><i data-i="plus"></i></button
+            ><b></b
+            ><button id="fit" title="适应画布 (F)"><i data-i="fit"></i></button>
+          </div>
+        </div>
+        <section id="hdl-editor" aria-label="HDL 设计" hidden>
+          <div class="hdl-bar">
+            <strong>Verilog</strong><span>模块实现</span>
+          </div>
+          <div class="hdl-document">
+            <pre id="hdl-header" aria-label="模块接口声明"></pre>
+            <textarea
+              id="hdl-code"
+              aria-label="Verilog 内部逻辑"
+              placeholder="// 在此编写模块内部逻辑"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+              wrap="off"
+            ></textarea>
+            <pre class="hdl-end">endmodule</pre>
+          </div>
+        </section>
+      </section>
+      <aside class="inspector">
+        <div class="sect-title">
+          <h2>属性检查器</h2>
+          <i data-i="settings"></i>
+        </div>
+        <div id="properties"></div>
+      </aside>
+    </main>
+    <footer>
+      <span><i class="live"></i><b id="status">就绪</b></span
+      ><span id="counts"></span
+      ><span class="grid-controls" id="canvas-grid"></span
+      ><span class="version">EasyArch / v0.8.7</span>
+    </footer>
+    <div id="menu" hidden></div>
+    <dialog id="dialog">
+      <form id="form">
+        <div class="dlghead">
+          <h2 id="dialog-title"></h2>
+          <button type="button" class="iconbtn" id="cancel" aria-label="关闭">
+            ×
+          </button>
+        </div>
+        <div id="fields"></div>
+        <p id="error" role="alert"></p>
+        <div class="dlgfoot">
+          <button type="button" id="dismiss">取消</button
+          ><button class="primary" id="apply">应用</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <form id="settings-form">
+        <div class="dlghead">
+          <h2 id="settings-title">设置</h2>
+          <button
+            class="iconbtn"
+            type="button"
+            data-close-settings
+            aria-label="关闭设置"
+          >
+            ×
+          </button>
+        </div>
+        <div class="settings-body">
+          <fieldset>
+            <legend>界面样式</legend>
+            <div class="theme-choices"></div>
+          </fieldset>
+          <fieldset>
+            <legend>画布配置</legend>
+            <div class="setting-row">
+              <label for="setting-spacing">网格间距</label
+              ><select id="setting-spacing"></select>
+            </div>
+            <div class="setting-row">
+              <label for="setting-wire-width">导线宽度</label>
+              <select id="setting-wire-width"></select>
+            </div>
+            <div class="setting-checks">
+              <label
+                ><input id="setting-visible" type="checkbox" />显示网格</label
+              >
+              <label><input id="setting-snap" type="checkbox" />吸附格点</label>
+              <label
+                ><input id="setting-ortho" type="checkbox" />正交绘制</label
+              >
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>画布配色</legend>
+            <div id="setting-colors"></div>
+            <button id="reset-palette" type="button">恢复当前主题配色</button>
+          </fieldset>
+          <fieldset>
+            <legend>工作台信息</legend>
+            <dl class="settings-info">
+              <dt>软件版本</dt>
+              <dd id="settings-version"></dd>
+              <dt>运行环境</dt>
+              <dd id="settings-runtime"></dd>
+              <dt>当前工程</dt>
+              <dd id="settings-project"></dd>
+            </dl>
+          </fieldset>
+          <p id="settings-error" role="alert" hidden></p>
+        </div>
+        <div class="dlgfoot">
+          <button type="button" data-close-settings>取消</button
+          ><button class="primary" type="submit">应用</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <input hidden type="file" id="picker" accept=".json" />
+    <script type="module" src="app.mjs"></script>
+  </body>
+</html>

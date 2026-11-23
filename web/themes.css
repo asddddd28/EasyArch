@@ -1,0 +1,680 @@
+:root {
+  --panel: #fafbf8;
+  --surface: #fff;
+  --select-bg: #e1efd9;
+  --select-ink: #276446;
+  --accent: #17684f;
+  --control-line: #becdbf;
+}
+#settings-dialog {
+  width: min(555px, 94vw);
+  overflow: hidden;
+}
+#settings-form {
+  display: flex;
+  flex-direction: column;
+  max-height: 88vh;
+}
+#settings-dialog .dlghead {
+  padding: 15px 20px;
+}
+.settings-body {
+  overflow: auto;
+  padding: 18px 22px;
+}
+.settings-body fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0 0 20px;
+}
+.settings-body fieldset:last-of-type {
+  margin: 0;
+}
+.settings-body legend {
+  font-size: 14px;
+  font-weight: 650;
+  padding: 0;
+  margin: 0 0 10px;
+}
+.theme-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.theme-choice {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: 7px;
+  align-items: center;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--control-line);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.theme-choice:has(:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--select-bg);
+  color: var(--select-ink);
+}
+.theme-choice input {
+  grid-row: 2;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.theme-sample {
+  position: relative;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  overflow: hidden;
+  height: 53px;
+  border-radius: 3px;
+  border: 1px solid #81918875;
+  background:
+    radial-gradient(#bdc9bc 0.7px, transparent 1px) 0 0/5px 5px,
+    #f4f6ef;
+  color: #598267;
+}
+.theme-sample::before {
+  content: "";
+  display: block;
+  height: 9px;
+  background: #203a30;
+}
+.theme-sample i {
+  position: absolute;
+  top: 9px;
+  bottom: 0;
+  left: 0;
+  width: 20%;
+  border-right: 1px solid #c0cbbb;
+  background: repeating-linear-gradient(
+    to bottom,
+    #d8e3d7 0 2px,
+    #eef3ea 2px 9px
+  );
+}
+.theme-sample b,
+.theme-sample em {
+  position: absolute;
+  left: 33%;
+  top: 26px;
+  width: 21%;
+  height: 13px;
+  border: 1.5px solid currentColor;
+  background: #fffef7;
+  border-radius: 2px;
+}
+.theme-sample b::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 100%;
+  width: 90%;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 0 1.5px 1.5px;
+}
+.theme-sample em {
+  left: 72%;
+  top: 29px;
+  width: 16%;
+  height: 12px;
+}
+.sample-xp {
+  background: #fffcf1;
+  color: #376bb2;
+  border-color: #507aba;
+}
+.sample-xp::before {
+  background: linear-gradient(#659dff, #2168d7, #1947a3);
+}
+.sample-xp i {
+  background: repeating-linear-gradient(
+    to bottom,
+    #afc1d6 0 2px,
+    #eae6d8 2px 9px
+  );
+}
+.sample-eda {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 5px, #c6d1cf 5px 6px),
+    repeating-linear-gradient(90deg, #e8eeea 0 5px, #c6d1cf 5px 6px);
+  color: #974e3c;
+}
+.sample-eda::before {
+  background: #25333f;
+}
+.sample-eda i {
+  background: repeating-linear-gradient(
+    to bottom,
+    #425867 0 2px,
+    #263843 2px 9px
+  );
+  border-color: #425867;
+}
+.setting-row,
+.setting-checks {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 13px;
+}
+.setting-row {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 0 0 9px;
+}
+.setting-row select {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+.setting-checks {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.setting-checks label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+.setting-checks input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.settings-info {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 7em 1fr;
+  align-items: baseline;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+.settings-info dt {
+  color: var(--muted);
+}
+.settings-info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#settings-error {
+  color: #b84227;
+}
+#board {
+  background-image: radial-gradient(var(--canvas-grid) 0.85px, transparent 1px);
+}
+:root[data-grid-visible="false"] #board {
+  background-image: none;
+}
+:root[data-grid-visible="false"] #symbol-grid circle {
+  visibility: hidden;
+}
+
+/* The EDA workspace uses dark instrument panels around a light schematic sheet. */
+:root[data-theme="eda"] {
+  --ink: #e2eaf0;
+  --muted: #b2c2cc;
+  --line: #40515e;
+  --green: #126772;
+  --paper: #eef2eb;
+  --panel: #232f39;
+  --surface: #19252e;
+  --accent: #53d1c2;
+  --select-bg: #254840;
+  --select-ink: #b1f5dd;
+  --control-line: #526673;
+}
+[data-theme="eda"] body {
+  background: var(--panel);
+}
+[data-theme="eda"] header {
+  background: #16222b;
+  color: #edf5f7;
+  border-bottom: 2px solid #44baa9;
+  height: 55px;
+}
+[data-theme="eda"] .brand i {
+  background: #64cfb9;
+  color: #142c2c;
+  border-radius: 2px;
+}
+[data-theme="eda"] .product,
+[data-theme="eda"] #symbol-page header span {
+  color: #b2ced2;
+}
+[data-theme="eda"]
+  :is(.library, .inspector, .sym-tools, .sym-settings, #symbol-page) {
+  background: var(--panel);
+}
+[data-theme="eda"]
+  :is(
+    .project,
+    .work nav,
+    footer,
+    .dock,
+    #menu,
+    dialog,
+    .action,
+    .search,
+    .symbol-options button,
+    .placement-ghost
+  ) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+  border-radius: 2px;
+}
+[data-theme="eda"] .project {
+  padding-block: 12px;
+}
+[data-theme="eda"] .group {
+  margin-top: 13px;
+}
+[data-theme="eda"] .libitem {
+  padding-block: 4px;
+  border-radius: 2px;
+}
+[data-theme="eda"]
+  :is(
+    .eyebrow,
+    .group,
+    .section-label,
+    .identity small,
+    .libitem small,
+    .lib-note,
+    .empty,
+    .search,
+    .sect-title i,
+    .sym-settings label,
+    #fields label,
+    #crumb button,
+    .history button
+  ) {
+  color: var(--muted);
+}
+[data-theme="eda"]
+  :is(
+    .libitem:hover,
+    .help:hover,
+    .action:hover,
+    .iconbtn:hover,
+    .history button:hover,
+    .dock button:hover,
+    #menu button:hover,
+    .sym-tools button:hover
+  ) {
+  background: #344956;
+}
+[data-theme="eda"] :is(.dock button.on, .sym-tools button.active, .identity) {
+  background: var(--select-bg);
+  color: var(--select-ink);
+  border-color: #426e67;
+  border-radius: 2px;
+}
+[data-theme="eda"] :is(.symbol, .libitem[data-kind] .symbol) {
+  background: #dae6dc;
+  color: #304d49;
+  border-color: #647d75;
+  border-radius: 2px;
+}
+[data-theme="eda"] .head-actions button {
+  border-color: #526774;
+  border-radius: 2px;
+}
+[data-theme="eda"] .head-actions button:hover {
+  background: #324751;
+}
+[data-theme="eda"] :is(.head-actions .accent, #symbol-page #symbol-apply) {
+  background: #64cfb9;
+  color: #122c28;
+  border-color: #64cfb9;
+}
+[data-theme="eda"] :is(.portrow, .kv) {
+  border-color: var(--line);
+}
+[data-theme="eda"] .portrow em {
+  color: #83dfcf;
+  border-color: #527d72;
+}
+[data-theme="eda"] .portrow em.out {
+  color: #f6c586;
+  border-color: #89714e;
+}
+[data-theme="eda"]
+  :is(
+    .search input,
+    #fields input,
+    #fields select,
+    #fields textarea,
+    .grid-controls select,
+    .sym-settings select,
+    .sym-settings input:not([type="checkbox"]),
+    .setting-row select
+  ) {
+  color-scheme: dark;
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--control-line);
+}
+[data-theme="eda"] .grid-controls input {
+  accent-color: var(--accent);
+}
+[data-theme="eda"] #board {
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 0.4px),
+      var(--canvas-grid) 50%,
+      transparent calc(50% + 0.4px)
+    ),
+    linear-gradient(
+      transparent calc(50% - 0.4px),
+      var(--canvas-grid) 50%,
+      transparent calc(50% + 0.4px)
+    );
+}
+[data-theme="eda"] #symbol-paper {
+  background: var(--paper);
+}
+[data-theme="eda"] :is(.schematic-body, .outlines) {
+  color: #844d40;
+}
+[data-theme="eda"] .module-preview {
+  background: var(--paper);
+}
+[data-theme="eda"] .dock {
+  box-shadow: 0 3px 10px #131d2038;
+}
+[data-theme="eda"] .theme-choice {
+  border-radius: 2px;
+}
+[data-theme="eda"] #settings-error {
+  color: #ffaea0;
+}
+
+/* XP-inspired blue title bars, warm controls and inset fields. */
+:root[data-theme="xp"] {
+  --ink: #192b47;
+  --muted: #4e5c71;
+  --line: #b8b5a5;
+  --green: #295b9f;
+  --paper: #fffdf5;
+  --panel: #edead9;
+  --surface: #fffef8;
+  --accent: #275fae;
+  --select-bg: #dce9fb;
+  --select-ink: #183f76;
+  --control-line: #8c9eb4;
+}
+[data-theme="xp"] body {
+  background: var(--panel);
+  font-family: Tahoma, "Microsoft YaHei UI", sans-serif;
+}
+[data-theme="xp"] header,
+[data-theme="xp"] .dlghead {
+  background: linear-gradient(
+    #5d9af6 0%,
+    #2672e5 14%,
+    #1f5eca 65%,
+    #194aaf 100%
+  );
+  color: white;
+  text-shadow: 0 1px 1px #173c70;
+}
+[data-theme="xp"] header {
+  height: 58px;
+  border-bottom: 2px solid #173d91;
+}
+[data-theme="xp"] .brand {
+  font-style: italic;
+}
+[data-theme="xp"] .brand i {
+  background: linear-gradient(#a5dc69, #4e902e);
+  color: white;
+  border: 1px solid #bfdf96;
+}
+[data-theme="xp"] .product,
+[data-theme="xp"] #symbol-page header span {
+  color: #f4f7ff;
+}
+[data-theme="xp"]
+  :is(
+    .library,
+    .inspector,
+    .sym-settings,
+    .sym-tools,
+    .work nav,
+    footer,
+    .dock,
+    .dlgfoot,
+    .settings-body
+  ) {
+  background: var(--panel);
+}
+[data-theme="xp"] .project {
+  background: linear-gradient(90deg, #d8e6fb, #f7f8ed);
+}
+[data-theme="xp"] .sect-title {
+  padding: 12px 14px;
+  margin: 9px 8px 5px;
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(90deg, #fbfcff, #b8cdef);
+  color: #1c447f;
+}
+[data-theme="xp"] .group {
+  color: #214c89;
+  margin-top: 14px;
+}
+[data-theme="xp"]
+  :is(
+    .search,
+    #fields input,
+    #fields select,
+    #fields textarea,
+    .sym-settings input:not([type="checkbox"]),
+    .sym-settings select,
+    .setting-row select
+  ) {
+  background: white;
+  border: 1px solid #8099b6;
+  border-radius: 2px;
+  box-shadow: inset 1px 1px 2px #70798a24;
+}
+[data-theme="xp"]
+  :is(
+    .head-actions button,
+    .dlgfoot button,
+    .action,
+    .symbol-options button,
+    #symbol-page header button
+  ) {
+  background: linear-gradient(#fffef9, #f2eedf 65%, #e4ddc7);
+  color: #1b2e49;
+  border: 1px solid #7087a2;
+  box-shadow: inset 1px 1px white;
+  border-radius: 4px;
+  text-shadow: none;
+}
+[data-theme="xp"]
+  :is(.head-actions .accent, #symbol-page #symbol-apply, .dlgfoot .primary) {
+  background: linear-gradient(#80b956, #478738);
+  color: white;
+  border-color: #45733c;
+}
+[data-theme="xp"] :is(.dock button.on, .sym-tools button.active, .identity) {
+  background: var(--select-bg);
+  border-color: #a4badb;
+  color: var(--select-ink);
+}
+[data-theme="xp"]
+  :is(
+    .libitem:hover,
+    .action:hover,
+    .help:hover,
+    #menu button:hover,
+    .sym-tools button:hover,
+    .dock button:hover
+  ) {
+  background: #d7e6fa;
+}
+[data-theme="xp"] :is(.symbol, .libitem[data-kind] .symbol) {
+  background: #eff4fb;
+  color: #38649b;
+  border-color: #c0cddd;
+}
+[data-theme="xp"] .dock {
+  border: 1px solid #9b9a8e;
+  border-radius: 4px;
+  box-shadow:
+    inset 1px 1px white,
+    2px 2px 3px #514d4436;
+}
+[data-theme="xp"] dialog {
+  border: 3px solid #255db7;
+  border-radius: 7px;
+  background: var(--surface);
+}
+[data-theme="xp"] .dlghead {
+  border-bottom: 1px solid #2b57a0;
+  padding-block: 9px;
+}
+[data-theme="xp"] .dlghead .iconbtn {
+  background: linear-gradient(#ef967a, #c4432c);
+  color: white;
+  border: 1px solid white;
+  width: 24px;
+  height: 23px;
+}
+[data-theme="xp"] #symbol-paper {
+  background: var(--paper);
+}
+[data-theme="xp"] :is(.grid-controls input, .sym-inline input) {
+  accent-color: var(--accent);
+}
+
+#board,
+:root[data-theme] #symbol-paper {
+  background-color: var(--canvas-background);
+  --symbol-fill: var(--canvas-fill);
+}
+#symbol-grid circle {
+  fill: var(--canvas-grid);
+}
+#board .schematic-body,
+#symbol-paper .outlines {
+  color: var(--canvas-outline);
+}
+#board .pin [data-anchor="label"],
+#symbol-paper .editor-pin:not(.label-picked) [data-anchor="label"] {
+  fill: var(--canvas-label);
+}
+#symbol-paper .editor-pin:not(.pin-picked) {
+  stroke: var(--canvas-junction);
+}
+.setting-row + .setting-row {
+  padding-top: 9px;
+}
+#setting-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 0 24px;
+}
+#setting-colors label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  cursor: pointer;
+}
+#setting-colors input {
+  width: 40px;
+  height: 25px;
+  padding: 1px 3px;
+  background: var(--surface);
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+#reset-palette {
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+#hdl-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--ink);
+}
+#hdl-editor[hidden],
+#board[hidden],
+#canvas-grid[hidden] {
+  display: none;
+}
+.hdl-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 18px;
+  color: var(--ink);
+  background: var(--panel);
+  font-size: 13px;
+}
+.hdl-bar span {
+  color: var(--muted);
+}
+.hdl-document {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 18px;
+}
+#hdl-header,
+.hdl-end,
+#hdl-code {
+  font: 14px/1.65 var(--mono);
+  margin: 0;
+}
+#hdl-header,
+.hdl-end {
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#hdl-code {
+  flex: 1 0 11em;
+  width: 100%;
+  min-width: 0;
+  resize: none;
+  margin: 10px 0;
+  padding: 8px 10px;
+  tab-size: 4;
+  border: 1px solid var(--control-line);
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--surface);
+}
+#hdl-code:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+body:has(#hdl-editor:not([hidden])) .libitem {
+  cursor: default;
+  opacity: 0.65;
+}
