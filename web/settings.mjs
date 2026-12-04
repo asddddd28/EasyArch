@@ -53,11 +53,38 @@ async function latestVersion(desktop) {
   }
 }
 
-function initUpdateCheck(field) {
+function initUpdateCheck(field, saveForUpdate) {
   const button = field("check-updates"),
     message = field("update-status"),
     release = field("update-release");
   const desktop = window.__TAURI__?.core ?? window.__TAURI_INTERNALS__;
+  const install = field("install-update");
+  let candidate, ready = false;
+  install.onclick = async () => {
+    if (!desktop || !candidate || install.disabled) return;
+    install.disabled = button.disabled = true;
+    try {
+      if (ready) {
+        if (!await saveForUpdate()) {
+          message.textContent = "工程尚未保存，更新包已保留。";
+          return;
+        }
+        message.textContent = "正在安装更新，请完成系统提示…";
+        await desktop.invoke("install_update", { version: candidate });
+      } else {
+        message.textContent = "正在下载并校验 v" + candidate + "…";
+        const file = await desktop.invoke("prepare_update", { version: candidate });
+        ready = true;
+        install.textContent = file.endsWith(".msi") ? "保存并启动安装程序" : "保存、安装并重启";
+        message.textContent = file + " 已通过 SHA-256 校验。";
+      }
+    } catch (error) {
+      message.textContent = "更新失败：" + (error?.message ?? String(error));
+      release.hidden = false;
+    } finally {
+      install.disabled = button.disabled = false;
+    }
+  };
   if (desktop)
     release.onclick = async (event) => {
       event.preventDefault();
@@ -70,6 +97,10 @@ function initUpdateCheck(field) {
     };
   button.onclick = async () => {
     button.disabled = true;
+    candidate = null;
+    ready = false;
+    install.hidden = true;
+    install.textContent = "下载更新";
     release.hidden = true;
     message.hidden = false;
     message.textContent = "正在检查更新…";
@@ -100,6 +131,8 @@ function initUpdateCheck(field) {
           ? "当前已是最新正式版 v" + latest.join(".") + "。"
           : "当前版本高于最新正式版 v" + latest.join(".") + "。";
       release.hidden = !newer;
+      candidate = newer ? latest.join(".") : null;
+      install.hidden = !desktop || !newer;
     } catch (error) {
       message.textContent = error.message + "。可稍后重试或打开发布页。";
       release.hidden = false;
@@ -109,11 +142,11 @@ function initUpdateCheck(field) {
   };
 }
 
-export function initSettings(getInfo) {
+export function initSettings(getInfo, saveForUpdate) {
   const dialog = document.querySelector("#settings-dialog");
   const form = dialog.querySelector("form");
   const field = (id) => dialog.querySelector("#" + id);
-  initUpdateCheck(field);
+  initUpdateCheck(field, saveForUpdate);
   const spacing = field("setting-spacing"),
     visible = field("setting-visible"),
     snap = field("setting-snap"),
@@ -199,6 +232,7 @@ export function initSettings(getInfo) {
   };
   form.onsubmit = (e) => {
     e.preventDefault();
+    if (field("install-update").disabled) return;
     try {
       savePreferences({
         theme: form.elements.theme.value,
@@ -216,6 +250,7 @@ export function initSettings(getInfo) {
     }
   };
   function cancel() {
+    if (field("install-update").disabled) return;
     previewAppearance(preferences);
     dialog.close();
   }

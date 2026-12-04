@@ -28,6 +28,8 @@ const paths = {
   settings: "M3 7h7m5 0h6M3 17h12m4 0h2M10 4v6m5 4v6",
   file: "M5 3h9l5 5v13H5zM14 3v6h5",
   text: "M3 5h18M12 5v15m-5 0h10M3 5v3m18-3v3",
+  link: "M10 14l4-4m-5 2-2 2a3 3 0 0 0 4 4l3-3m-4-6 3-3a3 3 0 0 1 5 4l-2 2",
+  image: "M3 3h18v18H3zM3 17l5-5 3 3 4-6 6 8M8 7h1v1H8z",
   shapes: "M2 11 7 2l5 9zM3 14h8v8H3zM21 15a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
   line: "M3 20 21 4",
   rect: "M3 5h18v14H3z",

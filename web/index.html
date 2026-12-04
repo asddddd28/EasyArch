@@ -82,6 +82,8 @@
               <i data-i="shapes"></i></button
             ><button id="text-tool" title="插入文字 (T)" aria-label="插入文字">
               <i data-i="text"></i></button
+            ><button id="link-tool" title="插入超链接" aria-label="插入超链接"><i data-i="link"></i></button
+            ><button id="image-tool" title="插入图片" aria-label="插入图片"><i data-i="image"></i></button
             ><button id="pan" title="平移 (H)"><i data-i="hand"></i></button
             ><b></b
             ><button id="smaller" title="缩小"><i data-i="minus"></i></button
@@ -122,7 +124,7 @@
       <span><i class="live"></i><b id="status">就绪</b></span
       ><span id="counts"></span
       ><span class="grid-controls" id="canvas-grid"></span
-      ><span class="version">EasyArch / v0.9.0</span>
+      ><span class="version">EasyArch / v0.9.1</span>
     </footer>
     <div id="menu" hidden></div>
     <dialog id="dialog">
@@ -201,6 +203,7 @@
               检查更新
             </button>
             <p id="update-status" class="note" role="status" hidden></p>
+            <button type="button" id="install-update" hidden>下载更新</button>
             <a
               id="update-release"
               href="https://github.com/asddddd28/EasyArch/releases/latest"
@@ -220,6 +223,7 @@
     </dialog>
     <div id="toast" role="status"></div>
     <input hidden type="file" id="picker" accept=".json" />
+    <input hidden type="file" id="image-picker" accept="image/png,image/jpeg,image/webp" />
     <script type="module" src="app.mjs"></script>
   </body>
 </html>

@@ -18,15 +18,33 @@ export const annotationTypes = new Map([
   ["arrow", "箭头"],
 ]);
 
+export function webAddress(value) {
+  if (typeof value !== "string" || value.length > 4096 || !/^https?:\/\//i.test(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.hostname && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function validAnnotation(m) {
   const point = (v) =>
     Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
   if (!point(m.a) || !point(m.b)) return false;
+  if (m.kind === "image") {
+    return m.a[0] !== m.b[0] && m.a[1] !== m.b[1] &&
+      typeof m.src === "string" && m.src.length <= 12 * 1024 * 1024 &&
+      /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(m.src) &&
+      typeof m.name === "string" && [0, 90, 180, 270].includes(m.angle ?? 0) &&
+      [m.flipH, m.flipV].every(v => v === undefined || typeof v === "boolean");
+  }
   if (m.kind === "text")
     return (
       typeof m.text === "string" &&
       m.text.trim().length > 0 &&
       m.text.length <= 4096 &&
+      (m.url === undefined || !!webAddress(m.url)) &&
       Number.isFinite(m.size) &&
       m.size >= 4 &&
       m.size <= 160 &&
@@ -86,7 +104,7 @@ export function annotationBounds(m) {
 }
 export function selectsAnnotation(box, m) {
   const { x, y, w, h } = annotationBounds(m);
-  if (m.kind === "text" || !box.crossing || !selectsBounds(box, x, y, w, h))
+  if (m.kind === "text" || m.kind === "image" || !box.crossing || !selectsBounds(box, x, y, w, h))
     return selectsBounds(box, x, y, w, h);
   if (m.kind !== "circle" && m.kind !== "ellipse")
     return selectsRoute(box, outline(m));
@@ -126,8 +144,14 @@ export function layoutText(m, measure) {
   ][(m.angle ?? 0) / 90];
   return { ...m, a: [x, y], b: [x + offset[0], y + offset[1]] };
 }
-export function annotationMarkup(m, selected = false, preview = false) {
+export function annotationMarkup(m, selected = false, preview = false, forExport = false) {
   const { x, y, w, h } = annotationBounds(m);
+  if (m.kind === "image") {
+    const angle = m.angle ?? 0, iw = angle % 180 ? h : w, ih = angle % 180 ? w : h;
+    const transform = `translate(${x+w/2} ${y+h/2}) rotate(${angle}) scale(${m.flipH ? -1 : 1} ${m.flipV ? -1 : 1})`;
+    return `<g data-mark="${esc(m.id)}"><title>${esc(m.name)}</title><image href="${m.src}" x="${-iw/2}" y="${-ih/2}" width="${iw}" height="${ih}" transform="${transform}"/>` +
+      (selected ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#bd8437" stroke-dasharray="3 3"/>` : "") + "</g>";
+  }
   if (m.kind === "text") {
     const [ox, oy] = textOrigin(m);
     const spans = m.text
@@ -141,10 +165,11 @@ export function annotationMarkup(m, selected = false, preview = false) {
           "</tspan>",
       )
       .join("");
-    return (
+    const url = webAddress(m.url);
+    const text = (
       '<g data-mark="' +
       esc(m.id) +
-      '" class="text-mark"><rect x="' +
+      '" class="text-mark">' + (url ? '<title>' + esc(url) + '</title>' : '') + '<rect x="' +
       x +
       '" y="' +
       y +
@@ -166,10 +191,11 @@ export function annotationMarkup(m, selected = false, preview = false) {
       esc(m.font) +
       '" font-size="' +
       m.size +
-      '" xml:space="preserve">' +
+      '"' + (url ? ' text-decoration="underline"' : '') + ' xml:space="preserve">' +
       spans +
       "</text></g>"
     );
+    return url && forExport ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
   }
   const shape = ["ellipse", "circle"].includes(m.kind)
     ? '<ellipse cx="' +

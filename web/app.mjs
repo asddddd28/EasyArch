@@ -4,6 +4,7 @@ import { initSettings } from "./settings.mjs";
 import { arrowShapes, linePatterns, markDefaults, wireDefaults, wireInk } from "./line-style.mjs";
 import {
   annotationTypes,
+  webAddress,
   fonts,
   layoutText,
   annotationEnd,
@@ -1105,6 +1106,13 @@ function transformSelection(operation) {
     reflection(horizontal, 2 * (horizontal ? cx : cy));
   edit(() => {
     for (const m of selectedMarks) {
+      if (m.kind === "image") {
+        if (rotate) m.angle = ((m.angle ?? 0) + 90) % 360;
+        else {
+          const key = horizontal !== Boolean((m.angle ?? 0) % 180) ? "flipH" : "flipV";
+          m[key] = !m[key];
+        }
+      }
       if (m.kind === "text")
         m.angle = rotate ? ((m.angle ?? 0) + 90) % 360 : (360 - (m.angle ?? 0)) % 360;
       m.a = transformPoint(...m.a);
@@ -1269,12 +1277,62 @@ function slice(w) {
     },
   );
 }
+function insertImage(at) {
+  const target = sheet(), picker = $("#image-picker");
+  picker.value = "";
+  picker.onchange = async () => {
+    const file = picker.files[0];
+    if (!file) return;
+    try {
+      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024)
+        throw Error("请选择 8 MiB 以内的 PNG、JPEG 或 WebP 图片。");
+      const src = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(Error("无法读取图片。"));
+        reader.readAsDataURL(file);
+      });
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      if (sheet() !== target) return;
+      const scale = Math.min(1, 320 / Math.max(img.naturalWidth, img.naturalHeight));
+      const image = { id: uid(), kind: "image", name: file.name, src, a: at,
+        b: [at[0] + img.naturalWidth * scale, at[1] + img.naturalHeight * scale] };
+      edit(() => {
+        (target.annotations ??= []).push(image);
+        clearSelection();
+        marks.add(image.id);
+      });
+    } catch (err) { notify("插入图片失败：" + err.message); }
+  };
+  picker.click();
+}
+function resizeImage(m) {
+  const { x, y, w, h } = annotationBounds(m);
+  dialogBox("图片尺寸", `<label>显示宽度（等比缩放）<input id="image-width" type="number" min="1" max="65536" step="any" required value="${w}"></label>`, () => {
+    const width = $("#image-width").valueAsNumber;
+    edit(() => { m.a = [x, y]; m.b = [x + width, y + width * h / w]; });
+  });
+}
+async function openMarkLink(mark) {
+  const url = webAddress(mark?.url);
+  if (!url) return;
+  try {
+    if (api) await api.invoke("open_web_link", { url });
+    else window.open(url, "_blank", "noopener,noreferrer");
+  } catch (err) {
+    notify("无法打开链接：" + err);
+  }
+}
 function editText(m, creating = false) {
+  const link = m.url !== undefined;
   dialogBox(
-    creating ? "插入文字" : "编辑文字",
-    '<label>文字内容<textarea id="mark-content" required maxlength="4096">' +
+    (creating ? "插入" : "编辑") + (link ? "超链接" : "文字"),
+    `<label>${link ? "显示文字（留空使用网址）" : "文字内容"}<textarea id="mark-content" ${link ? "" : "required"} maxlength="4096">` +
       esc(m.text) +
       "</textarea></label>" +
+      `<label>链接地址<input id="mark-url" type="url" maxlength="4096" placeholder="https://…" value="${esc(m.url ?? "")}" ${creating && link ? "required" : ""}></label>` +
       '<label>字体<select id="mark-font">' +
       [...new Set([...fonts, m.font])]
         .map(
@@ -1301,17 +1359,19 @@ function editText(m, creating = false) {
         size: +$("#mark-size").value,
         color: $("#mark-color").value,
       };
-      if (!next.text.trim()) throw Error("请输入文字内容");
+      const address = $("#mark-url").value.trim();
+      if (address) {
+        next.url = webAddress(address);
+        if (!next.url) throw Error("请输入有效的 HTTP 或 HTTPS 网页地址。");
+      } else delete next.url;
+      if (!next.text.trim()) next.text = next.url ?? "";
+      if (!next.text) throw Error("请输入文字内容");
       const ctx = document.createElement("canvas").getContext("2d");
       ctx.font = next.size + "px " + JSON.stringify(next.font);
       const placed = layoutText(next, (line) => ctx.measureText(line).width);
       edit(() => {
         if (creating) (sheet().annotations ??= []).push(placed);
-        else
-          Object.assign(
-            sheet().annotations.find((a) => a.id === m.id),
-            placed,
-          );
+        else sheet().annotations[sheet().annotations.findIndex((a) => a.id === m.id)] = placed;
         clearSelection();
         marks.add(m.id);
         mode = "select";
@@ -1418,7 +1478,9 @@ function inspector() {
       kv("模块实例", nodeCount) +
       kv("信号连接", wireCount) +
       (marks.size ? kv("图形标记", marks.size) : "") +
-      (selectedText() ? act("text", "text", "编辑文字与样式") :
+      (selectedText()?.url ? act("openLink", "link", "打开链接") + act("text", "edit", "编辑超链接") :
+        selectedText() ? act("text", "text", "编辑文字与样式") :
+        selectedMark()?.kind === "image" ? act("resizeImage", "image", "图片尺寸") :
         selectedMark() ? act("markStyle", "edit", "标记样式") : "") +
       act("remove", "trash", "删除所选对象");
   } else if (iface) {
@@ -1515,6 +1577,8 @@ $("#properties").onclick = (e) => {
       interface: () => editDefinition(owner(), null, false),
       designMode: switchDesignMode,
       text: () => editText(selectedText()),
+      openLink: () => openMarkLink(selectedText()),
+      resizeImage: () => resizeImage(selectedMark()),
       markStyle: () => editLineStyle(selectedMark(), false),
       wireStyle: () => editLineStyle(selectedWire(), true),
       edit: editNode,
@@ -2012,7 +2076,7 @@ function diagramMarkup(forExport = false) {
     names +
     annotations
       .filter((m) => m.kind === "text")
-      .map((m) => annotationMarkup(m, !forExport && marks.has(m.id)))
+      .map((m) => annotationMarkup(m, !forExport && marks.has(m.id), false, forExport))
       .join("") +
     "</g>";
   if (!forExport && (pending || mode === "wire"))
@@ -2052,6 +2116,8 @@ function transform() {
   $("#scale").textContent = Math.round(camera.z * 100) + "%";
   $("#pan").classList.toggle("on", mode === "pan");
   $("#text-tool").classList.toggle("on", mode === "text");
+  $("#link-tool").classList.toggle("on", mode === "link");
+  $("#image-tool").classList.toggle("on", mode === "image");
   $("#select").classList.toggle("on", mode === "select");
   $("#wire-tool").classList.toggle("on", mode === "wire" || !!pending);
   const drawingMark = annotationTypes.has(mode);
@@ -2067,7 +2133,7 @@ function transform() {
   scene.style.cursor =
     mode === "pan"
       ? "grab"
-      : mode === "wire" || pending || drawingMark || mode === "text"
+      : mode === "wire" || pending || drawingMark || ["text", "link", "image"].includes(mode)
         ? "crosshair"
         : "default";
 }
@@ -2151,9 +2217,9 @@ $("#mark-tool").onclick = () => {
   popup(b.left, b.top, items);
   menu.style.top = Math.max(4, b.top - menu.offsetHeight - 6) + "px";
 };
-$("#text-tool").onclick = () => {
+for (const kind of ["text", "link", "image"]) $("#" + kind + "-tool").onclick = () => {
   cancelGesture();
-  mode = "text";
+  mode = kind;
   draw();
 };
 $("#pan").onclick = () => {
@@ -2262,7 +2328,13 @@ scene.onpointerdown = (e) => {
     port = e.target.closest(".pin");
   if (e.button === 1 || mode === "pan") {
     drag = { pan: true, pos, x: camera.x, y: camera.y };
-  } else if (mode === "text") {
+  } else if (mode === "image") {
+    mode = "select";
+    draw();
+    insertImage(snapPoint([q.x, q.y]));
+    return;
+  } else if (mode === "text" || mode === "link") {
+    const link = mode === "link";
     const a = snapPoint([q.x, q.y]);
     mode = "select";
     draw();
@@ -2275,7 +2347,8 @@ scene.onpointerdown = (e) => {
         text: "",
         font: "Microsoft YaHei",
         size: 14,
-        color: "#405645",
+        color: link ? "#1765a8" : "#405645",
+        ...(link ? { url: "" } : {}),
       },
       true,
     );
@@ -2558,7 +2631,8 @@ scene.onpointerup = (e) => {
   lastTap = tapId && !second ? { id: tapId, at: performance.now() } : null;
   render();
   if (second) {
-    if (note) editText(note);
+    if (note?.url) openMarkLink(note);
+    else if (note) editText(note);
     else if (layout.some((it) => it.bound && it.n.id === sel))
       editDefinition(owner(), null, false);
     else editNode();
@@ -2579,7 +2653,7 @@ scene.ondblclick = (e) => {
 };
 scene.oncontextmenu = (e) => {
   e.preventDefault();
-  if (mode === "text" || annotationTypes.has(mode)) {
+  if (["text", "link", "image"].includes(mode) || annotationTypes.has(mode)) {
     cancelGesture();
     mode = "select";
     menu.hidden = true;
@@ -2595,7 +2669,9 @@ scene.oncontextmenu = (e) => {
     render();
     const m = sheet().annotations.find((a) => a.id === markId);
     popup(e.clientX, e.clientY, [
-      m.kind === "text" ? ["编辑文字与样式", () => editText(m)] : ["标记样式", () => editLineStyle(m, false)],
+      ...(m.url ? [["打开链接", () => openMarkLink(m)]] : []),
+      m.kind === "text" ? [m.url ? "编辑超链接" : "编辑文字与样式", () => editText(m)] :
+        m.kind === "image" ? ["图片尺寸", () => resizeImage(m)] : ["标记样式", () => editLineStyle(m, false)],
       ["删除所选标记与对象", remove],
     ]);
     return;
@@ -2607,6 +2683,10 @@ scene.oncontextmenu = (e) => {
   }
   const hit = e.target.closest("[data-node]"),
     w = e.target.closest(".wpath");
+  const flipActions = [
+    ["上下翻转 (Shift+X)", () => transformSelection("vertical")],
+    ["左右翻转 (Shift+Y)", () => transformSelection("horizontal")],
+  ];
   pending = null;
   clearSelection();
   if (hit && layout.some((it) => it.bound && it.n.id === hit.dataset.node)) {
@@ -2614,6 +2694,7 @@ scene.oncontextmenu = (e) => {
     render();
     popup(e.clientX, e.clientY, [
       ["模块接口属性", () => editDefinition(owner(), null, false)],
+      ...flipActions,
     ]);
   } else if (hit) {
     sel = hit.dataset.node;
@@ -2622,6 +2703,7 @@ scene.oncontextmenu = (e) => {
     popup(e.clientX, e.clientY, [
       ["编辑模块属性与接口", editNode],
       ["编辑符号与引脚位置", openSymbol],
+      ...flipActions,
       ["进入内部设计", enter],
       ["放置同定义实例", () => place(selected().def)],
       ["转为独立定义", independent],
@@ -2658,7 +2740,13 @@ window.addEventListener("keydown", (e) => {
     else if (owner()?.designMode !== "hdl") {
       if (k === "i") {
         if (chosenNodes().size === 1 && !chosenWires().size && !marks.size) enter();
-      } else transformSelection(k === "y" ? "horizontal" : "vertical");
+      } else {
+        if (!chosenNodes().size && !chosenWires().size && !marks.size && mode === "select") {
+          const hit = scene.querySelector("[data-node]:hover");
+          if (hit) sel = hit.dataset.node;
+        }
+        transformSelection(k === "y" ? "horizontal" : "vertical");
+      }
     }
     return;
   }
@@ -2695,7 +2783,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (k === "escape") {
-    if (mode === "text" || annotationTypes.has(mode)) mode = "select";
+    if (["text", "link", "image"].includes(mode) || annotationTypes.has(mode)) mode = "select";
     if (pending || mode === "wire") {
       exitWiring();
       return;
@@ -2711,7 +2799,11 @@ window.addEventListener("keydown", (e) => {
     draw();
   }
 });
-initSettings(() => ({ project: p.name, desktop: !!api }));
+initSettings(() => ({ project: p.name, desktop: !!api }), async () => {
+  if (fileBusy) return false;
+  if (dirty) await save();
+  return !dirty;
+});
 window.addEventListener("easyarch-preference-error", () =>
   notify("无法保存本机设置。"),
 );

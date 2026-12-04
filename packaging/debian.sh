@@ -40,7 +40,7 @@ Architecture: amd64
 Section: electronics
 Priority: optional
 Maintainer: EasyArch <42760057+asddddd28@users.noreply.github.com>
-Depends: ${deps#shlibs:Depends=}, zenity, xdg-utils, curl
+Depends: ${deps#shlibs:Depends=}, zenity, xdg-utils, curl, pkexec | policykit-1
 Homepage: https://github.com/asddddd28/EasyArch
 Description: Electronic circuit architecture editor
  Draw hierarchical schematics, edit module symbols and Verilog constraints,

@@ -37,6 +37,21 @@ test("mirrored instances retain pin IDs and reflect custom labels without changi
   assert.deepEqual(d, before);
 });
 
+test("IN and OUT captions stay upright at every placement rotation and mirror combination", () => {
+  for (const kind of ["input", "output"]) {
+    const def = definition(kind, [pin("bus", kind === "input" ? "in" : "out", 8)], kind);
+    def.symbol = defaultSymbol(def);
+    const before = structuredClone(def);
+    for (const rotation of [0, 90, 180, 270])
+      for (const flipH of [false, true]) for (const flipV of [false, true]) {
+        const s = instanceSymbol(def, { rotation, flipH, flipV });
+        const caption = s.parts.find((part) => part.text === (kind === "input" ? "IN" : "OUT"));
+        assert.equal((rotation + (caption.angle ?? 0)) % 360, 0);
+      }
+    assert.deepEqual(def, before);
+  }
+});
+
 test("symbol pins use the sheet caption, full tooltip and saved label offsets", () => {
   const a = { side: "top", x: 48, y: 0, tx: 48, ty: 12, labelDx: 2, labelDy: 15 };
   const s = { showNames: true, pins: [a] };

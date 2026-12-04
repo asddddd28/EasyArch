@@ -4,10 +4,32 @@ import {
   layoutText,
   annotationEnd,
   annotationTypes,
+  annotationMarkup,
+  validAnnotation,
+  webAddress,
   selectsAnnotation,
 } from "../web/annotations.mjs";
 import { blank, definition, graph, netlist, validate } from "../web/model.mjs";
 import { selectionBox } from "../web/marquee.mjs";
+
+test("embedded images and web links round-trip without adding nets or external drawing resources", () => {
+  const p = blank();
+  const text = { id: "l", kind: "text", text: "手册", size: 12, font: "Arial", color: "#1566aa",
+    a: [20, 10], b: [45, 26], url: "https://example.org/?a=1&b=2" };
+  const image = { id: "pic", kind: "image", name: "diagram.png", a: [0, 0], b: [60, 30],
+    src: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aFoAAAAASUVORK5CYII=" };
+  p.root.annotations = [text,image];
+  assert.deepEqual(validate(JSON.parse(JSON.stringify(p))),p);
+  assert.equal(netlist(p).top.nets.length, 0);
+  assert.match(annotationMarkup(text,false,false,true), /<a href="https:\/\/example.org\/\?a=1&amp;b=2"/);
+  assert.doesNotMatch(annotationMarkup(text), /<a href=/);
+  assert.match(annotationMarkup({...image,angle:90}), /width="30" height="60"/);
+  assert.equal(validAnnotation({...image,src:"https://example.org/a.png"}),false);
+  for (const url of ["file:///tmp/x", "javascript:alert(1)", "https://user:pass@example.org", "//example.org"]) {
+    assert.equal(webAddress(url),null);
+    assert.equal(validAnnotation({...text,url}),false);
+  }
+});
 
 test("marks round-trip on top and nested sheets without changing exported connectivity", () => {
   const p = blank();

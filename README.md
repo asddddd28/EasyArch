@@ -21,8 +21,8 @@ cd EasyArch
 
 ## 安装桌面包
 
-- **Windows x64**：双击 `EasyArch-0.9.0-windows-x64.msi`，安装后从开始菜单启动。需要 Microsoft Edge WebView2 Runtime。
-- **Linux amd64**：在安装包所在目录执行 `sudo apt install ./easyarch_0.9.0_amd64.deb`。安装后可从应用菜单或终端运行 `easyarch`。APT 会处理 WebKitGTK 4.1 和文件对话框所需的 Zenity 等依赖。
+- **Windows x64**：双击 `EasyArch-0.9.1-windows-x64.msi`，安装后从开始菜单启动。需要 Microsoft Edge WebView2 Runtime。
+- **Linux amd64**：在安装包所在目录执行 `sudo apt install ./easyarch_0.9.1_amd64.deb`。安装后可从应用菜单或终端运行 `easyarch`。APT 会处理 WebKitGTK 4.1 和文件对话框所需的 Zenity 等依赖。
 
 在安装了稳定版 Rust、C/C++ 构建工具、`pkg-config`、WebKitGTK 4.1、Ayatana AppIndicator、libxdo 开发包和 `dpkg-dev` 的 amd64 Linux 环境，从项目根目录执行 `bash packaging/debian.sh` 即可重新生成 DEB。Windows 安装包定义在 `packaging/windows.wxs`，使用 WiX 3 构建。
 
@@ -30,7 +30,9 @@ cd EasyArch
 
 顶部「导出」可保存整张当前图纸为 PNG、SVG 或 PDF。进入子模块后，导出的是该层的 Diagram 图纸。导出范围跟随图纸内容，包含符号、连线和标注。PDF 是一页自适应横向或纵向的 A4 文件，SVG 保留矢量图元。
 
-在「设置 → 软件更新」点击「检查更新」，可将本机版本与 GitHub 最新正式 Release 比较。有新版本时，可从发布页下载安装包。
+在「设置 → 软件更新」点击「检查更新」。从 0.9.1 开始，发现新版后可在应用内下载，按官方发布清单验证 SHA-256，再点击安装。当前工程有修改时会先保存，取消保存会暂停安装。Windows 安装版启动 MSI 向导，便携版替换当前 EXE 并重启，上一版位于同目录的 `.easyarch-update-*` 备份文件夹。Linux amd64 通过系统授权安装 DEB 并重新打开应用。0.9.0 和更早版本可从 GitHub 发布页安装本版。
+
+底部工具栏的「插入超链接」和「插入图片」均在单击图纸后放置。超链接支持 HTTP 和 HTTPS，可设置显示文字、字体、字号和颜色，双击打开网页，右键编辑。PNG、JPEG 和 WebP 图片支持单文件 8 MiB 以内，随工程保存，右键「图片尺寸」可等比缩放。SVG 导出保留可点击的网址，PNG 和 PDF 保留标注及图片的视觉内容。
 
 ## 第一次设计：一个 8 位直通模块
 
@@ -91,7 +93,7 @@ EasyArch 可打开旧版 EasyArc 的 `*.easyarc.json` 工程。v1 工程与网�
 | `Shift` | 绘制时临时正交 |
 | `Ctrl` + 单击 / `Ctrl+C` / `Ctrl+V` | 多选 / 复制 / 粘贴 |
 | 空格 / `Delete` | 顺时针旋转 90° / 删除所选对象 |
-| `Shift+X` / `Shift+Y` | 将选中对象沿画布方向上下翻转 / 左右翻转。符号编辑器中也可翻转选中的图形、引脚和脚名。 |
+| `Shift+X` / `Shift+Y` | 上下翻转 / 左右翻转选中对象。原理图上未选中对象时可指向模块或端口后按键，也可右键选择翻转方向。符号编辑器中可翻转选中的图形、引脚和脚名。 |
 | `Shift+I` / `Shift+O` | 进入选中模块的内部设计 / 返回上一层，恢复先前的视图和实例选择。 |
 | `Ctrl+Z` / `Ctrl+Y` | 撤销 / 重做 |
 | 滚轮 / `F` | 缩放 / 适应画布 |

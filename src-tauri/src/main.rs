@@ -4,6 +4,7 @@ mod picker;
 #[cfg(target_os = "linux")]
 #[path = "picker_linux.rs"]
 mod picker;
+mod updater;
 use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -164,16 +165,7 @@ async fn write_diagram(
 #[tauri::command]
 async fn latest_release_tag() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        #[cfg(target_os = "windows")]
-        let mut command = {
-            use std::os::windows::process::CommandExt;
-            let root = std::env::var_os("SystemRoot").ok_or("无法定位系统网络工具")?;
-            let mut cmd = std::process::Command::new(PathBuf::from(root).join("System32/curl.exe"));
-            cmd.creation_flags(0x08000000);
-            cmd
-        };
-        #[cfg(target_os = "linux")]
-        let mut command = std::process::Command::new("/usr/bin/curl");
+        let mut command = updater::curl()?;
         // Read GitHub's first redirect, without downloading a release or following links.
         let output = command
             .args([
@@ -217,23 +209,42 @@ async fn latest_release_tag() -> Result<String, String> {
 
 #[tauri::command]
 fn open_release_page() -> Result<(), String> {
-    const URL: &str = "https://github.com/asddddd28/EasyArch/releases/latest";
+    open_web_link("https://github.com/asddddd28/EasyArch/releases/latest".into())
+}
+
+#[tauri::command]
+fn open_web_link(url: String) -> Result<(), String> {
+    let url = tauri::Url::parse(&url).map_err(|_| "链接地址无效")?;
+    if !matches!(url.scheme(), "https" | "http")
+        || url.host().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err("仅支持 HTTP 或 HTTPS 网页地址".into());
+    }
     #[cfg(target_os = "windows")]
-    let mut command = {
-        use std::os::windows::process::CommandExt;
-        let mut command = std::process::Command::new("rundll32.exe");
-        command
-            .args(["url.dll,FileProtocolHandler", URL])
-            .creation_flags(0x08000000);
-        command
-    };
+    {
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        let target: Vec<_> = url.as_str().encode_utf16().chain(Some(0)).collect();
+        let result = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                target.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                1,
+            )
+        };
+        if result as isize <= 32 {
+            return Err("系统浏览器无法打开链接".into());
+        }
+    }
     #[cfg(target_os = "linux")]
-    let mut command = {
-        let mut command = std::process::Command::new("xdg-open");
-        command.arg(URL);
-        command
-    };
-    command.spawn().map_err(|e| e.to_string())?;
+    std::process::Command::new("xdg-open")
+        .arg(url.as_str())
+        .spawn()
+        .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -260,6 +271,7 @@ fn main() {
     tauri::Builder::default()
         .manage(AtomicBool::new(false))
         .manage(ProjectPaths::default())
+        .manage(updater::UpdateState::default())
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.state::<AtomicBool>().load(Ordering::SeqCst) {
@@ -280,6 +292,9 @@ fn main() {
             write_diagram,
             latest_release_tag,
             open_release_page,
+            open_web_link,
+            updater::prepare_update,
+            updater::install_update,
             save_project,
             remember_project,
             project_title,

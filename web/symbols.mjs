@@ -670,6 +670,11 @@ export function instanceSymbol(def, instance) {
     for (const part of s.parts) mirrorPart(part, reflect);
     for (const pin of s.pins) mirrorPin(pin, reflect, horizontal);
   }
+  // Port captions identify the interface even when its outline points left or down.
+  if (instance.rotation && (def.kind === "input" || def.kind === "output")) {
+    const caption = s.parts.find((part) => part.text === labels[def.kind]);
+    if (caption) caption.angle = ((caption.angle ?? 0) + 360 - instance.rotation) % 360;
+  }
   return s;
 }
 // Early projects stored geometry on a 100-unit canvas and stretched tall pin banks on the sheet.
