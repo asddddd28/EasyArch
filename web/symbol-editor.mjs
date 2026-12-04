@@ -14,10 +14,14 @@ import {
   ellipse,
   poly,
   symbolDrawing,
-  leadMarkup,
-  nameMarkup,
+  symbolDisplayHeight,
+  pinDrawing,
   pinNameVisible,
   labelPosition,
+  reflection,
+  mapPart,
+  mirrorPart,
+  mirrorPin,
 } from "./symbols.mjs";
 import { grid, gridControl, snap, orthoPoint } from "./geometry.mjs";
 
@@ -33,13 +37,6 @@ const tools = [
 ];
 
 const limit = (v, min, max) => Math.max(min, Math.min(max, v));
-function mapPart(part, transform) {
-  if (part.text !== undefined) [part.x, part.y] = transform(part.x, part.y);
-  else
-    for (const c of part.commands)
-      for (let j = 1; j < c.length; j += 2)
-        [c[j], c[j + 1]] = transform(c[j], c[j + 1]);
-}
 function bounds(parts) {
   const coords = [];
   for (const part of parts)
@@ -96,8 +93,8 @@ export function editSymbol(def, commit) {
     <div class="sym-stage"><svg id="symbol-paper" aria-label="符号绘图区" role="application">
       <defs><pattern id="symbol-grid" patternUnits="userSpaceOnUse"><circle r=".52" fill="#9cae9c"/></pattern></defs>
       <rect id="sym-grid-area" fill="url(#symbol-grid)"/>
-      <rect id="sym-frame" fill="none" stroke="#7c9c76" stroke-dasharray="3 2" stroke-width=".7"/>
-      <g id="symbol-layer"></g><path id="sym-resize" aria-label="拖动调整边框大小" d="M-5 3L3 -5V3Z" fill="#538453"/>
+      <g id="sym-coordinates"><rect id="sym-frame" fill="none" stroke="#7c9c76" stroke-dasharray="3 2" stroke-width=".7"/>
+      <g id="symbol-layer"></g><path id="sym-resize" aria-label="拖动调整边框大小" d="M-5 3L3 -5V3Z" fill="#538453"/></g>
     </svg></div><aside class="sym-settings"><h3>符号边界</h3><div class="sym-pair"><label>宽度<input id="sym-width" type="number" min="24" max="${symbolSizeLimit}"></label><label>高度<input id="sym-height" type="number" min="24" max="${symbolSizeLimit}"></label></div>
     <label class="sym-inline"><input type="checkbox" id="sym-scale">调整边界时缩放图形</label>
     <label class="sym-inline"><input type="checkbox" id="sym-labels">默认显示引脚名称</label>
@@ -200,7 +197,9 @@ export function editSymbol(def, commit) {
   }
   function updateView() {
     if (g?.kind === "resize") return;
-    const w = width(), h = height();
+    const w = width(), h = symbolDisplayHeight(draft);
+    $("sym-coordinates").setAttribute("transform", `scale(1 ${h / height()})`);
+    $("symbol-grid").setAttribute("height", grid.size * h / height());
     const box = [viewOffset[0] - w * 0.14, viewOffset[1] - h * 0.16, w * 1.28, h * 1.32];
     paper.setAttribute("viewBox", box.join(" "));
     const scale = Math.min(paper.clientWidth / box[2], paper.clientHeight / box[3]);
@@ -218,8 +217,7 @@ export function editSymbol(def, commit) {
     $("sym-frame").setAttribute("width", w);
     $("sym-frame").setAttribute("height", h);
     $("sym-resize").setAttribute("transform", `translate(${w} ${h})`);
-    for (const key of ["width", "height"])
-      $("symbol-grid").setAttribute(key, grid.size);
+    $("symbol-grid").setAttribute("width", grid.size);
     let handles = "";
     if (tool === "select" && selectionSize() === 1)
       part?.commands?.forEach((c, i) => {
@@ -228,9 +226,12 @@ export function editSymbol(def, commit) {
       });
     const pins = draft.pins
       .map((a) => {
-        const pin = def.pins.find((p) => p.id === a.port),
-          name = pin.name;
-        return `<g class="editor-pin ${selectedPins.has(a.port) ? "pin-picked" : ""} ${selectedLabels.has(a.port) ? "label-picked" : ""} ${pinNameVisible(pin, draft) ? "" : "label-hidden"}" data-pin="${esc(a.port)}"><title>${esc(name)}</title>${leadMarkup(a)}<path data-anchor="both" d="M${a.x} ${a.y} L${a.tx} ${a.ty}" stroke="transparent" stroke-width="6"/><circle data-anchor="anchor" cx="${a.x}" cy="${a.y}" r="2.2"/>${tool === "select" ? '<rect data-anchor="tip" x="' + (a.tx - 1.7) + '" y="' + (a.ty - 1.7) + '" width="3.4" height="3.4"/>' : ""}${tool === "select" || pinNameVisible(pin, draft) ? nameMarkup(a, name) : ""}</g>`;
+        const pin = def.pins.find((p) => p.id === a.port);
+        return `<g class="editor-pin ${selectedPins.has(a.port) ? "pin-picked" : ""} ${selectedLabels.has(a.port) ? "label-picked" : ""} ${pinNameVisible(pin, draft) ? "" : "label-hidden"}" data-pin="${esc(a.port)}">
+          <path data-anchor="both" d="M${a.x} ${a.y} L${a.tx} ${a.ty}" stroke="transparent" stroke-width="6" fill="none"/>
+          ${pinDrawing(a, pin, draft, tool === "select")}
+          ${tool === "select" ? `<rect data-anchor="tip" x="${a.tx - 1.7}" y="${a.ty - 1.7}" width="3.4" height="3.4"/>` : ""}
+        </g>`;
       })
       .join("");
     layer.innerHTML =
@@ -369,7 +370,7 @@ export function editSymbol(def, commit) {
       });
   function raw(e) {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(
-      paper.getScreenCTM().inverse(),
+      layer.getScreenCTM().inverse(),
     );
     return [p.x, p.y];
   }
@@ -431,7 +432,7 @@ export function editSymbol(def, commit) {
     const targets = [];
     const textBounds = (el) => {
       const b = el.getBoundingClientRect(),
-        inv = paper.getScreenCTM().inverse();
+        inv = layer.getScreenCTM().inverse();
       const a = new DOMPoint(b.left, b.top).matrixTransform(inv),
         z = new DOMPoint(b.right, b.bottom).matrixTransform(inv);
       return [a.x, a.y, z.x - a.x, z.y - a.y];
@@ -734,6 +735,18 @@ export function editSymbol(def, commit) {
             fitParts(parts);
             clipboard = structuredClone(parts);
           });
+      } else if (!ctrl && !e.altKey && e.shiftKey && ["x", "y"].includes(k)) {
+        e.preventDefault();
+        if (e.repeat || !selectionSize()) return;
+        const horizontal = k === "y";
+        const [l, t, r, b] = moveSelection().limits;
+        const reflect = reflection(horizontal, horizontal ? l + r : t + b);
+        change(() => {
+          for (const i of selected) mirrorPart(draft.parts[i], reflect);
+          for (const pin of draft.pins)
+            if (selectedPins.has(pin.port) || selectedLabels.has(pin.port))
+              mirrorPin(pin, reflect, horizontal, !selectedPins.has(pin.port));
+        });
       } else if (k === "delete") {
         e.preventDefault();
         remove();

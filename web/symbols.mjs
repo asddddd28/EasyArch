@@ -582,6 +582,7 @@ export function validSymbol(s) {
       (a) =>
         a &&
         typeof a.port === "string" &&
+        (a.labelAlign === undefined || ["start", "end"].includes(a.labelAlign)) &&
         ["left", "right", "top", "bottom"].includes(a.side) &&
         [a.x, a.y, a.tx, a.ty, a.labelDx ?? 0, a.labelDy ?? 0].every(finite),
     )
@@ -626,6 +627,61 @@ export function partMarkup(p, index) {
 export function symbolDrawing(s) {
   return s.parts.map(partMarkup).join("");
 }
+export function mapPart(part, transform) {
+  if (part.text !== undefined) [part.x, part.y] = transform(part.x, part.y);
+  else for (const c of part.commands)
+    for (let j = 1; j < c.length; j += 2)
+      [c[j], c[j + 1]] = transform(c[j], c[j + 1]);
+}
+
+export function reflection(horizontal, sum) {
+  return horizontal ? (x, y) => [sum - x, y] : (x, y) => [x, sum - y];
+}
+
+export function mirrorPart(part, reflect) {
+  mapPart(part, reflect);
+  if (part.text !== undefined && part.angle) part.angle = (360 - part.angle) % 360;
+}
+
+export function mirrorPin(pin, reflect, horizontal, labelOnly = false) {
+  const [x, y, align] = labelPosition(pin);
+  const [lx, ly] = reflect(x, y);
+  if (!labelOnly) {
+    [pin.x, pin.y] = reflect(pin.x, pin.y);
+    [pin.tx, pin.ty] = reflect(pin.tx, pin.ty);
+    const opposite = horizontal ? { left: "right", right: "left" } : { top: "bottom", bottom: "top" };
+    pin.side = opposite[pin.side] ?? pin.side;
+  }
+  delete pin.labelDx;
+  delete pin.labelDy;
+  delete pin.labelAlign;
+  const [baseX, baseY, baseAlign] = labelPosition(pin);
+  if (lx !== baseX) pin.labelDx = lx - baseX;
+  if (ly !== baseY) pin.labelDy = ly - baseY;
+  const next = horizontal ? (align === "end" ? "start" : "end") : align;
+  if (next !== baseAlign) pin.labelAlign = next;
+}
+
+export function instanceSymbol(def, instance) {
+  const s = symbolFor(def);
+  for (const horizontal of [true, false]) {
+    if (!(horizontal ? instance.flipH : instance.flipV)) continue;
+    const reflect = reflection(horizontal, horizontal ? (s.width ?? 160) : (s.height ?? 100));
+    for (const part of s.parts) mirrorPart(part, reflect);
+    for (const pin of s.pins) mirrorPin(pin, reflect, horizontal);
+  }
+  return s;
+}
+// Early projects stored geometry on a 100-unit canvas and stretched tall pin banks on the sheet.
+export function symbolDisplayHeight(s) {
+  if (s.height !== undefined) return s.height;
+  let left = 0, right = 0;
+  for (const pin of s.pins) {
+    if (pin.side === "left") left++;
+    else if (pin.side === "right") right++;
+  }
+  return Math.max(100, 24 * left, 24 * right);
+}
 export function leadMarkup(a) {
   return (
     '<path d="M' +
@@ -649,7 +705,7 @@ export function labelPosition(a) {
   return [
     a.x + offset[0] + (a.labelDx ?? 0),
     a.y + offset[1] + (a.labelDy ?? 0),
-    offset[2],
+    a.labelAlign ?? offset[2],
   ];
 }
 export function pinNameVisible(pin, symbol) {
@@ -668,4 +724,12 @@ export function nameMarkup(a, name) {
     esc(name) +
     "</text>"
   );
+}
+
+export function pinDrawing(a, pin, symbol, showHiddenLabel = false) {
+  const label = pin.name + (pin.width > 1 ? "[" + pin.width + "]" : "");
+  const caption = label.length > 17 ? label.slice(0, 16) + "…" : label;
+  return `<title>${esc(label)}</title>` + leadMarkup(a) +
+    `<circle data-anchor="anchor" cx="${a.x}" cy="${a.y}" r="2.7" fill="var(--canvas-fill)" stroke="var(--canvas-junction)" stroke-width="1.4"/>` +
+    (pinNameVisible(pin, symbol) || showHiddenLabel ? nameMarkup(a, caption) : "");
 }

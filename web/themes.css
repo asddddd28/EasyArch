@@ -570,15 +570,16 @@
   fill: var(--canvas-grid);
 }
 #board .schematic-body,
-#symbol-paper .outlines {
+#symbol-paper .outlines,
+#symbol-paper .editor-pin,
+.module-preview.schematic-body {
   color: var(--canvas-outline);
+  --symbol-fill: var(--canvas-fill);
 }
 #board .pin [data-anchor="label"],
+.module-preview [data-anchor="label"],
 #symbol-paper .editor-pin:not(.label-picked) [data-anchor="label"] {
   fill: var(--canvas-label);
-}
-#symbol-paper .editor-pin:not(.pin-picked) {
-  stroke: var(--canvas-junction);
 }
 .setting-row + .setting-row {
   padding-top: 9px;

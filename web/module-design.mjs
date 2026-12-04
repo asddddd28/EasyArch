@@ -13,6 +13,7 @@ export function syncPortPlacements(def) {
       !Number.isFinite(entry.x) ||
       !Number.isFinite(entry.y) ||
       ![0, 90, 180, 270].includes(entry.rotation ?? 0) ||
+      ![entry.flipH, entry.flipV].every((v) => v === undefined || typeof v === "boolean") ||
       (entry.labelPosition !== undefined &&
         !(
           Array.isArray(entry.labelPosition) &&

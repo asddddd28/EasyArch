@@ -13,7 +13,44 @@ import {
   symbolFor,
   validSymbol,
   symbolDrawing,
+  pinDrawing,
+  symbolDisplayHeight,
+  instanceSymbol,
+  labelPosition,
 } from "../web/symbols.mjs";
+
+test("mirrored instances retain pin IDs and reflect custom labels without changing a shared definition", () => {
+  const d = definition("custom", [pin("bus", "in", 8, "p")]);
+  d.symbol = defaultSymbol(d);
+  const anchor = d.symbol.pins[0];
+  Object.assign(anchor, { x: 32, y: 0, tx: 32, ty: 16, side: "top", labelDx: 4 });
+  const before = structuredClone(d);
+  const [lx, ly] = labelPosition(anchor);
+  for (const flipH of [false, true]) for (const flipV of [false, true]) {
+    const s = instanceSymbol(d, { flipH, flipV });
+    const p = s.pins[0];
+    assert.equal(p.port, "p");
+    assert.equal(p.side, flipV ? "bottom" : "top");
+    assert.deepEqual([p.x, p.y], [flipH ? s.width - 32 : 32, flipV ? s.height : 0]);
+    assert.deepEqual(labelPosition(p), [flipH ? s.width - lx : lx, flipV ? s.height - ly : ly, flipH ? "end" : "start"]);
+  }
+  assert.deepEqual(d, before);
+});
+
+test("symbol pins use the sheet caption, full tooltip and saved label offsets", () => {
+  const a = { side: "top", x: 48, y: 0, tx: 48, ty: 12, labelDx: 2, labelDy: 15 };
+  const s = { showNames: true, pins: [a] };
+  const bus = pin("dsu_wr_out", "out", 2304);
+  assert.match(pinDrawing(a, bus, s), /x="55" y="19"[^>]*>dsu_wr_out\[2304\]<\/text>/);
+  const hidden = { ...bus, showName: false };
+  assert.doesNotMatch(pinDrawing(a, hidden, s), /<text/);
+  assert.match(pinDrawing(a, hidden, s, true), /dsu_wr_out\[2304\]<\/text>/);
+  const long = pin("abcdefghijklmnopqr", "in", 8);
+  assert.match(pinDrawing(a, long, s), /<title>abcdefghijklmnopqr\[8\]<\/title>/);
+  assert.match(pinDrawing(a, long, s), /abcdefghijklmnop…<\/text>/);
+  assert.equal(symbolDisplayHeight({ pins: Array(7).fill({ side: "left" }) }), 168);
+  assert.equal(symbolDisplayHeight({ ...s, height: 224 }), 224);
+});
 
 test("every standard symbol has editable geometry and an anchor for each terminal", () => {
   for (const [kind, name, , pins] of templates) {

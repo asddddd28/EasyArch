@@ -21,6 +21,38 @@ function stableVersion(value) {
   return match.slice(1, 4).map(Number);
 }
 
+async function latestVersion(desktop) {
+  const abort = new AbortController();
+  const timeout = setTimeout(() => abort.abort(), 10000);
+  let failure;
+  try {
+    const response = await fetch(releasesEndpoint, {
+      signal: abort.signal,
+      headers: { Accept: "application/vnd.github+json" },
+      cache: "no-store",
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      const limited = response.status === 429 ||
+        (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0");
+      throw Error(limited ? "当前网络出口的 GitHub API 请求已达限额" :
+        "GitHub API 返回 HTTP " + response.status);
+    }
+    return stableVersion((await response.json()).tag_name);
+  } catch (error) {
+    failure = error.name === "AbortError" ? "连接 GitHub API 超时" :
+      error instanceof TypeError ? "无法连接 GitHub API" : error.message;
+  } finally {
+    clearTimeout(timeout);
+  }
+  if (!desktop) throw Error(failure);
+  try {
+    return stableVersion(await desktop.invoke("latest_release_tag"));
+  } catch (error) {
+    throw Error(failure + "；" + (error?.message ?? String(error)));
+  }
+}
+
 function initUpdateCheck(field) {
   const button = field("check-updates"),
     message = field("update-status"),
@@ -41,21 +73,12 @@ function initUpdateCheck(field) {
     release.hidden = true;
     message.hidden = false;
     message.textContent = "正在检查更新…";
-    const abort = new AbortController();
-    const timeout = setTimeout(() => abort.abort(), 10000);
     try {
-      const response = await fetch(releasesEndpoint, {
-        signal: abort.signal,
-        headers: { Accept: "application/vnd.github+json" },
-        cache: "no-store",
-      });
-      if (response.status === 404) {
+      const latest = await latestVersion(desktop);
+      if (!latest) {
         message.textContent = "GitHub 暂无正式发布版本。";
         return;
       }
-      if (!response.ok) throw Error("HTTP " + response.status);
-      const published = await response.json();
-      const latest = stableVersion(published.tag_name);
       const installed = stableVersion(
         document
           .querySelector("footer .version")
@@ -78,12 +101,9 @@ function initUpdateCheck(field) {
           : "当前版本高于最新正式版 v" + latest.join(".") + "。";
       release.hidden = !newer;
     } catch (error) {
-      message.textContent =
-        (error.name === "AbortError" ? "检查更新超时。" : "无法检查更新。") +
-        " 请稍后重试或打开发布页。";
+      message.textContent = error.message + "。可稍后重试或打开发布页。";
       release.hidden = false;
     } finally {
-      clearTimeout(timeout);
       button.disabled = false;
     }
   };

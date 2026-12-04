@@ -1,6 +1,6 @@
 [package]
 name = "easyarch"
-version = "0.8.9"
+version = "0.9.0"
 edition = "2021"
 description = "Local circuit architecture editor"
 [build-dependencies]

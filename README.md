@@ -21,8 +21,8 @@ cd EasyArch
 
 ## 安装桌面包
 
-- **Windows x64**：双击 `EasyArch-0.8.9-windows-x64.msi`，安装后从开始菜单启动。需要 Microsoft Edge WebView2 Runtime。
-- **Linux amd64**：在安装包所在目录执行 `sudo apt install ./easyarch_0.8.9_amd64.deb`。安装后可从应用菜单或终端运行 `easyarch`。APT 会处理 WebKitGTK 4.1 和文件对话框所需的 Zenity 等依赖。
+- **Windows x64**：双击 `EasyArch-0.9.0-windows-x64.msi`，安装后从开始菜单启动。需要 Microsoft Edge WebView2 Runtime。
+- **Linux amd64**：在安装包所在目录执行 `sudo apt install ./easyarch_0.9.0_amd64.deb`。安装后可从应用菜单或终端运行 `easyarch`。APT 会处理 WebKitGTK 4.1 和文件对话框所需的 Zenity 等依赖。
 
 在安装了稳定版 Rust、C/C++ 构建工具、`pkg-config`、WebKitGTK 4.1、Ayatana AppIndicator、libxdo 开发包和 `dpkg-dev` 的 amd64 Linux 环境，从项目根目录执行 `bash packaging/debian.sh` 即可重新生成 DEB。Windows 安装包定义在 `packaging/windows.wxs`，使用 WiX 3 构建。
 
@@ -91,6 +91,8 @@ EasyArch 可打开旧版 EasyArc 的 `*.easyarc.json` 工程。v1 工程与网�
 | `Shift` | 绘制时临时正交 |
 | `Ctrl` + 单击 / `Ctrl+C` / `Ctrl+V` | 多选 / 复制 / 粘贴 |
 | 空格 / `Delete` | 顺时针旋转 90° / 删除所选对象 |
+| `Shift+X` / `Shift+Y` | 将选中对象沿画布方向上下翻转 / 左右翻转。符号编辑器中也可翻转选中的图形、引脚和脚名。 |
+| `Shift+I` / `Shift+O` | 进入选中模块的内部设计 / 返回上一层，恢复先前的视图和实例选择。 |
 | `Ctrl+Z` / `Ctrl+Y` | 撤销 / 重做 |
 | 滚轮 / `F` | 缩放 / 适应画布 |
 | `Ctrl+O` / `Ctrl+S` / `Ctrl+Shift+S` | 打开 / 保存 / 另存为 |

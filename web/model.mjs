@@ -172,6 +172,7 @@ export function validate(p) {
               n.labelPosition.length === 2 &&
               n.labelPosition.every(Number.isFinite))) &&
           (n.showName === undefined || typeof n.showName === "boolean") &&
+          [n.flipH, n.flipV].every((v) => v === undefined || typeof v === "boolean") &&
           Number.isFinite(n.x) &&
           Number.isFinite(n.y) &&
           [0, 90, 180, 270].includes(n.rotation ?? 0),

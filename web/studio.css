@@ -694,12 +694,9 @@ dialog::backdrop {
   stroke-width: 0.8;
   cursor: move;
 }
-#symbol-paper .editor-pin {
-  stroke: #52865e;
+#symbol-paper [data-anchor="tip"] {
+  stroke: var(--canvas-junction);
   stroke-width: 1.2;
-  fill: white;
-}
-#symbol-paper [data-anchor] {
   fill: #e0f2da;
 }
 #symbol-paper[data-tool="select"] [data-anchor] {
@@ -891,7 +888,8 @@ footer .version {
   fill: #116bb1;
   text-decoration: underline;
 }
-#symbol-paper .editor-pin.pin-picked {
+#symbol-paper .editor-pin.pin-picked,
+#symbol-paper .editor-pin.pin-picked :is(circle,rect) {
   stroke: #116bb1;
 }
 .libitem {

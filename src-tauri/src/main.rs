@@ -162,6 +162,60 @@ async fn write_diagram(
 }
 
 #[tauri::command]
+async fn latest_release_tag() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        #[cfg(target_os = "windows")]
+        let mut command = {
+            use std::os::windows::process::CommandExt;
+            let root = std::env::var_os("SystemRoot").ok_or("无法定位系统网络工具")?;
+            let mut cmd = std::process::Command::new(PathBuf::from(root).join("System32/curl.exe"));
+            cmd.creation_flags(0x08000000);
+            cmd
+        };
+        #[cfg(target_os = "linux")]
+        let mut command = std::process::Command::new("/usr/bin/curl");
+        // Read GitHub's first redirect, without downloading a release or following links.
+        let output = command
+            .args([
+                "--disable",
+                "--silent",
+                "--head",
+                "--max-time",
+                "12",
+                "--output",
+                if cfg!(windows) { "NUL" } else { "/dev/null" },
+                "--write-out",
+                "%{http_code} %{redirect_url}",
+                "https://github.com/asddddd28/EasyArch/releases/latest",
+            ])
+            .output()
+            .map_err(|_| "无法启动系统网络工具 curl")?;
+        if !output.status.success() {
+            return Err(match output.status.code() {
+                Some(28) => "访问 GitHub 发布页超时",
+                _ => "无法连接 GitHub 发布页，请检查网络或代理",
+            }
+            .to_owned());
+        }
+        let response = String::from_utf8_lossy(&output.stdout);
+        let (status, location) = response
+            .trim()
+            .split_once(' ')
+            .unwrap_or((response.trim(), ""));
+        if !matches!(status, "301" | "302" | "303" | "307" | "308") {
+            return Err(format!("GitHub 发布页返回 HTTP {status}"));
+        }
+        location
+            .strip_prefix("https://github.com/asddddd28/EasyArch/releases/tag/")
+            .filter(|tag| !tag.is_empty() && !tag.contains('/'))
+            .map(str::to_owned)
+            .ok_or_else(|| "GitHub 发布页未返回版本标签".to_owned())
+    })
+    .await
+    .map_err(|_| "读取 GitHub 发布页失败".to_owned())?
+}
+
+#[tauri::command]
 fn open_release_page() -> Result<(), String> {
     const URL: &str = "https://github.com/asddddd28/EasyArch/releases/latest";
     #[cfg(target_os = "windows")]
@@ -224,6 +278,7 @@ fn main() {
             open_project,
             write_json,
             write_diagram,
+            latest_release_tag,
             open_release_page,
             save_project,
             remember_project,

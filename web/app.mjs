@@ -74,9 +74,12 @@ import {
 import { editSymbol } from "./symbol-editor.mjs";
 import {
   symbolFor,
+  instanceSymbol,
+  reflection,
   symbolDrawing,
+  symbolDisplayHeight,
   leadMarkup,
-  nameMarkup,
+  pinDrawing,
   pinNameVisible,
 } from "./symbols.mjs";
 import { icon, esc } from "./icons.mjs";
@@ -538,7 +541,7 @@ $("#rename").onclick = () =>
 $("#help").onclick = () =>
   dialogBox(
     "操作指南",
-    '<p>单击左侧器件即可放置，也可直接拖到画布，双击画布空白处创建通用模块。按 L 或点击引脚开始，单击设置折点，点引脚、已有导线或交点完成连接。双击留出自由端；右键或 Esc 结束布线并保留已点下的线段。拖动线段可平移该段。</p><p>双击模块编辑接口，右键可进入内部、复用定义或创建独立副本。选中连线可以编辑两端的总线切片。</p><p>从空白处向右拖动，全包围选择；向左拖动，交叉选择。按住 Ctrl 框选可追加。拖动模块移动位置。滚轮缩放，中键拖动画布平移。</p><p class="hint">Ctrl+单击 多选　Ctrl+C/V 复制粘贴　空格 旋转 90°<br>Shift 正交　Esc 取消　Del 删除　F 适应画布<br>Ctrl+S 保存　Ctrl+Shift+S 另存为　Ctrl+Z 撤销　Ctrl+Y 重做</p>',
+    '<p>单击左侧器件即可放置，也可直接拖到画布，双击画布空白处创建通用模块。按 L 或点击引脚开始，单击设置折点，点引脚、已有导线或交点完成连接。双击留出自由端；右键或 Esc 结束布线并保留已点下的线段。拖动线段可平移该段。</p><p>双击模块编辑接口，右键可进入内部、复用定义或创建独立副本。选中连线可以编辑两端的总线切片。</p><p>从空白处向右拖动，全包围选择；向左拖动，交叉选择。按住 Ctrl 框选可追加。拖动模块移动位置。滚轮缩放，中键拖动画布平移。</p><p class="hint">Ctrl+单击 多选　Ctrl+C/V 复制粘贴　空格 旋转 90°<br>Shift+X 上下翻转　Shift+Y 左右翻转<br>Shift+I 进入内部　Shift+O 返回上一层<br>Shift 正交　Esc 取消　Del 删除　F 适应画布<br>Ctrl+S 保存　Ctrl+Shift+S 另存为　Ctrl+Z 撤销　Ctrl+Y 重做</p>',
     () => {},
     "知道了",
   );
@@ -810,22 +813,18 @@ function inspectDefinition(d, symbol) {
   const pinsById = new Map(d.pins.map((s) => [s.id, s]));
   const spec = symbolFor(d);
   const content = symbol
-    ? '<svg role="img" class="module-preview" stroke="currentColor" stroke-width="2" viewBox="-16 -16 ' +
+    ? '<svg role="img" class="module-preview schematic-body" viewBox="-16 -16 ' +
       ((spec.width ?? 160) + 32) +
       " " +
-      ((spec.height ?? 100) + 32) +
-      '">' +
+      (symbolDisplayHeight(spec) + 32) +
+      '"><g transform="scale(1 ' + symbolDisplayHeight(spec) / (spec.height ?? 100) + ')">' +
       symbolDrawing(spec) +
       spec.pins
         .map(
-          (a) =>
-            leadMarkup(a) +
-            (pinNameVisible(pinsById.get(a.port), spec)
-              ? nameMarkup(a, pinsById.get(a.port).name)
-              : ""),
+          (a) => '<g class="preview-pin">' + pinDrawing(a, pinsById.get(a.port), spec) + '</g>',
         )
         .join("") +
-      "</svg>"
+      "</g></svg>"
     : '<div class="section-label">引脚接口</div>' +
       (d.pins
         .map(
@@ -902,7 +901,7 @@ function enter() {
   cancelGesture();
   mode = "select";
   if (!d.body) edit(() => (d.body = graph()));
-  trail.push({ def: d.id, label: n.label });
+  trail.push({ def: d.id, label: n.label, instance: n.id, camera: { ...camera } });
   sel = edge = pending = null;
   groupNodes.clear();
   groupWires.clear();
@@ -1080,13 +1079,19 @@ function pasteSelection() {
   });
   copySelection();
 }
-function rotateSelection() {
+function transformSelection(operation) {
   const ids = chosenNodes();
   const selectedMarks = (sheet().annotations ?? []).filter((m) =>
     marks.has(m.id),
   );
   const items = layout.filter((it) => ids.has(it.n.id));
   const bounds = [...items, ...selectedMarks.map(annotationBounds)];
+  const rotate = operation === "rotate", horizontal = operation === "horizontal";
+  const explicitWires = rotate ? new Set() : chosenWires();
+  const network = attachedSelection(sheet(), ids, explicitWires);
+  for (const w of network.links)
+    if (explicitWires.has(w.id))
+      for (const [x, y] of routeOf(w)) bounds.push({ x, y, w: 0, h: 0 });
   if (!bounds.length) return;
   const cx =
     (Math.min(...bounds.map((o) => o.x)) +
@@ -1096,28 +1101,31 @@ function rotateSelection() {
     (Math.min(...bounds.map((o) => o.y)) +
       Math.max(...bounds.map((o) => o.y + o.h))) /
     2;
-  const turn = ([x, y]) => [cx - (y - cy), cy + (x - cx)];
+  const transformPoint = rotate ? (x, y) => [cx - (y - cy), cy + (x - cx)] :
+    reflection(horizontal, 2 * (horizontal ? cx : cy));
   edit(() => {
     for (const m of selectedMarks) {
-      if (m.kind === "text") m.angle = ((m.angle ?? 0) + 90) % 360;
-      m.a = turn(m.a);
-      m.b = turn(m.b);
+      if (m.kind === "text")
+        m.angle = rotate ? ((m.angle ?? 0) + 90) % 360 : (360 - (m.angle ?? 0)) % 360;
+      m.a = transformPoint(...m.a);
+      m.b = transformPoint(...m.b);
     }
-    const network = attachedSelection(sheet(), ids);
-    for (const w of network.links) w.route = routeOf(w).map(turn);
-    for (const j of network.junctions) [j.x, j.y] = turn([j.x, j.y]);
+    for (const w of network.links) w.route = routeOf(w).map((pt) => transformPoint(...pt));
+    for (const j of network.junctions) [j.x, j.y] = transformPoint(j.x, j.y);
     for (const it of items) {
-      const [x, y] = turn([it.x, it.y + it.h]);
-      Object.assign(it.placement ?? it.n, {
-        x,
-        y,
-        rotation: (it.angle + 90) % 360,
-      });
+      const target = it.placement ?? it.n;
+      [target.x, target.y] = transformPoint(
+        it.x + (horizontal ? it.w : 0), it.y + (horizontal ? 0 : it.h),
+      );
+      if (rotate) target.rotation = (it.angle + 90) % 360;
+      else {
+        const key = horizontal !== Boolean(it.angle % 180) ? "flipH" : "flipV";
+        if (target[key]) delete target[key];
+        else target[key] = true;
+      }
     }
-    connectPlacement(
-      ids,
-      network.links.map((w) => w.id),
-    );
+    // A mirrored pin may cross its previous lead. Keep that crossing electrically separate.
+    if (rotate) connectPlacement(ids, network.links.map((w) => w.id));
   });
 }
 function pinRow(s, symbol) {
@@ -1585,24 +1593,26 @@ function render() {
   $("#undo").disabled = !undo.length;
   $("#redo").disabled = !redo.length;
 }
+function returnToLevel(level) {
+  const frame = trail[level];
+  if (!frame) return;
+  cancelGesture();
+  mode = "select";
+  pending = null;
+  trail = trail.slice(0, level);
+  clearSelection();
+  sel = sheet().nodes.find((n) => n.id === frame.instance)?.id ?? null;
+  camera = { ...frame.camera };
+  render();
+  transform();
+}
 $("#crumb").onclick = (e) => {
   const b = e.target.closest("button");
-  if (b) {
-    cancelGesture();
-    mode = "select";
-    trail = trail.slice(0, +b.dataset.level);
-    sel = edge = pending = null;
-    groupNodes.clear();
-    groupWires.clear();
-    marks.clear();
-    render();
-    fit();
-  }
+  if (b) returnToLevel(+b.dataset.level);
 };
 $("#undo").onclick = () => history(true);
 $("#redo").onclick = () => history(false);
 const W = 160;
-const abbr = (s) => (s.length > 17 ? s.slice(0, 16) + "…" : s);
 let boundaryIds = new Map();
 function visualNode(e) {
   return e.node === boundary ? boundaryIds.get(e.port) : e.node;
@@ -1637,21 +1647,14 @@ function buildLayout() {
   }
   for (const item of layout) {
     const { n, d, x, y, bound } = item;
-    item.symbol = symbolFor(d);
+    item.symbol = instanceSymbol(d, n);
     if (bound && d.pins[0].dir === "io") {
       const caption = item.symbol.parts.find((p) => p.text === "IN");
       if (caption) caption.text = "IO";
     }
-    const sideCounts = new Map();
-    for (const a of item.symbol.pins)
-      sideCounts.set(a.side, 1 + (sideCounts.get(a.side) ?? 0));
-    item.h = Math.max(
-      100,
-      24 * Math.max(sideCounts.get("left") ?? 0, sideCounts.get("right") ?? 0),
-    );
     item.bw = item.symbol.width ?? 160;
-    item.bh = item.symbol.height ?? item.h;
-    item.sy = item.symbol.height ? 1 : item.bh / 100;
+    item.bh = symbolDisplayHeight(item.symbol);
+    item.sy = item.bh / (item.symbol.height ?? 100);
     item.angle = n.rotation ?? 0;
     item.w = item.angle % 180 ? item.bh : item.bw;
     item.h = item.angle % 180 ? item.bw : item.bh;
@@ -1953,7 +1956,6 @@ function diagramMarkup(forExport = false) {
           !forExport &&
           pending?.end?.node === peer &&
           pending?.end?.port === s.id;
-      const label = s.name + (s.width > 1 ? "[" + s.width + "]" : "");
       out +=
         '<g class="pin ' +
         (ready ? "pending" : "") +
@@ -1961,20 +1963,12 @@ function diagramMarkup(forExport = false) {
         esc(s.id) +
         '" data-peer="' +
         esc(peer) +
-        '"><title>' +
-        esc(label) +
-        "</title>" +
-        leadMarkup(a) +
-        '<circle cx="' +
+        '"><circle cx="' +
         a.x +
         '" cy="' +
         a.y +
-        '" r="8" fill="transparent" stroke="none"/><circle cx="' +
-        a.x +
-        '" cy="' +
-        a.y +
-        '" r="2.7" fill="var(--canvas-fill)" stroke="var(--canvas-junction)" stroke-width="1.4"/>' +
-        (pinNameVisible(s, symbol) ? nameMarkup(a, abbr(label)) : "") +
+        '" r="8" fill="transparent" stroke="none"/>' +
+        pinDrawing(a, s, symbol) +
         "</g>";
     }
     out += "</g></g>";
@@ -2656,6 +2650,18 @@ window.addEventListener("keydown", (e) => {
   )
     return;
   const k = e.key.toLowerCase();
+  if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && ["x", "y", "i", "o"].includes(k)) {
+    if (e.isComposing || placing || drag || pending) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (k === "o") returnToLevel(trail.length - 1);
+    else if (owner()?.designMode !== "hdl") {
+      if (k === "i") {
+        if (chosenNodes().size === 1 && !chosenWires().size && !marks.size) enter();
+      } else transformSelection(k === "y" ? "horizontal" : "vertical");
+    }
+    return;
+  }
   if (
     owner()?.designMode === "hdl" &&
     !((e.ctrlKey || e.metaKey) && ["s", "o", "z", "y"].includes(k))
@@ -2680,7 +2686,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (k === " ") {
     e.preventDefault();
-    if (!e.repeat && !drag && !pending) rotateSelection();
+    if (!e.repeat && !drag && !pending) transformSelection("rotate");
   }
   if (k === "t" && !drag && !pending) $("#text-tool").click();
   if (k === "delete") remove();
