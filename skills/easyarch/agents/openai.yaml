@@ -1,0 +1,4 @@
+interface:
+  display_name: "EasyArch"
+  short_description: "Create and verify EasyArch circuit projects"
+  default_prompt: "使用 $easyarch 创建或修改一份可编辑的电路工程，并验证端口与总线连接。"

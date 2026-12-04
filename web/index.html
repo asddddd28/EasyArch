@@ -124,7 +124,7 @@
       <span><i class="live"></i><b id="status">就绪</b></span
       ><span id="counts"></span
       ><span class="grid-controls" id="canvas-grid"></span
-      ><span class="version">EasyArch / v0.9.1</span>
+      ><span class="version">EasyArch / v0.9.2</span>
     </footer>
     <div id="menu" hidden></div>
     <dialog id="dialog">
@@ -157,6 +157,10 @@
           </button>
         </div>
         <div class="settings-body">
+          <fieldset>
+            <legend>使用帮助</legend>
+            <button type="button" id="settings-tutorial" aria-haspopup="dialog">打开操作教学</button>
+          </fieldset>
           <fieldset>
             <legend>界面样式</legend>
             <div class="theme-choices"></div>
@@ -220,6 +224,23 @@
           ><button class="primary" type="submit">应用</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="tutorial" aria-labelledby="tutorial-title">
+      <div class="dlghead">
+        <h2 id="tutorial-title">操作教学</h2>
+        <button type="button" class="iconbtn" id="tutorial-close" aria-label="关闭教学">×</button>
+      </div>
+      <div class="tutorial-body">
+        <label for="tutorial-topic">选择章节</label>
+        <select id="tutorial-topic"></select>
+        <article id="tutorial-lesson" aria-live="polite"></article>
+        <button type="button" id="tutorial-skill" hidden>导出 EasyArch Skill…</button>
+        <p id="tutorial-status" role="status" hidden></p>
+      </div>
+      <div class="dlgfoot">
+        <button type="button" id="tutorial-prev">上一节</button>
+        <button type="button" class="primary" id="tutorial-next">下一节</button>
+      </div>
     </dialog>
     <div id="toast" role="status"></div>
     <input hidden type="file" id="picker" accept=".json" />

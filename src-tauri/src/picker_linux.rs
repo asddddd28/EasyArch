@@ -10,16 +10,15 @@ pub fn choose(
     extension: &str,
 ) -> Result<Option<PathBuf>, String> {
     let mut dialog = Command::new("zenity");
-    dialog.args([
-        "--file-selection",
-        "--title=EasyArch",
-        &format!(
+    dialog.args(["--file-selection", "--title=EasyArch"]);
+    if !extension.is_empty() {
+        dialog.arg(format!(
             "--file-filter={} | *.{}",
             extension.to_uppercase(),
             extension
-        ),
-        "--file-filter=*",
-    ]);
+        ));
+    }
+    dialog.arg("--file-filter=*");
     if let Some(name) = name {
         dialog.args(["--save", "--confirm-overwrite"]);
         let suggested = directory.unwrap_or_else(|| Path::new("")).join(name);

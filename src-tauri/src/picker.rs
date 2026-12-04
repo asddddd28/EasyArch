@@ -17,12 +17,16 @@ pub fn choose(
             *dst = src;
         }
     }
-    let filter: Vec<_> = format!(
-        "EasyArch {} (*.{})\0*.{}\0\0",
-        extension.to_uppercase(),
-        extension,
-        extension
-    )
+    let filter: Vec<_> = if extension.is_empty() {
+        "所有文件 (*.*)\0*.*\0\0".to_owned()
+    } else {
+        format!(
+            "EasyArch {} (*.{})\0*.{}\0\0",
+            extension.to_uppercase(),
+            extension,
+            extension
+        )
+    }
     .encode_utf16()
     .collect();
     let ext: Vec<_> = extension.encode_utf16().chain(Some(0)).collect();
@@ -47,7 +51,11 @@ pub fn choose(
             .as_ref()
             .map_or(std::ptr::null(), |s| s.as_ptr()),
         lpstrFilter: filter.as_ptr(),
-        lpstrDefExt: ext.as_ptr(),
+        lpstrDefExt: if extension.is_empty() {
+            std::ptr::null()
+        } else {
+            ext.as_ptr()
+        },
         lpstrFile: file.as_mut_ptr(),
         nMaxFile: file.len() as u32,
         Flags: flags,

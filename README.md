@@ -8,7 +8,7 @@ EasyArch 是一款面向 Windows 和 Linux 的数字电路架构编辑器。可�
 
 运行桌面程序需要 Windows x64 和 Microsoft Edge WebView2 Runtime。已有构建产物时，双击 `EasyArch.exe` 即可打开。
 
-从源码构建需要 Rust 的稳定版 MSVC 工具链、Visual Studio C++ Build Tools 和 Windows SDK。在 PowerShell 中执行以下命令。首次构建时 Cargo 会下载锁文件指定的依赖。
+从源码构建需要 Rust 的稳定版 MSVC 工具链、Visual Studio C++ Build Tools、Windows SDK 和 Python 3。Python 用于打包随应用提供的 Skill。在 PowerShell 中执行以下命令。首次构建时 Cargo 会下载锁文件指定的依赖。
 
 ```powershell
 git clone https://github.com/asddddd28/EasyArch.git
@@ -21,10 +21,16 @@ cd EasyArch
 
 ## 安装桌面包
 
-- **Windows x64**：双击 `EasyArch-0.9.1-windows-x64.msi`，安装后从开始菜单启动。需要 Microsoft Edge WebView2 Runtime。
-- **Linux amd64**：在安装包所在目录执行 `sudo apt install ./easyarch_0.9.1_amd64.deb`。安装后可从应用菜单或终端运行 `easyarch`。APT 会处理 WebKitGTK 4.1 和文件对话框所需的 Zenity 等依赖。
+- **Windows x64**：双击 `EasyArch-0.9.2-windows-x64.msi`，安装后从开始菜单启动。需要 Microsoft Edge WebView2 Runtime。
+- **Linux amd64**：在安装包所在目录执行 `sudo apt install ./easyarch_0.9.2_amd64.deb`。安装后可从应用菜单或终端运行 `easyarch`。APT 会处理 WebKitGTK 4.1 和文件对话框所需的 Zenity 等依赖。
 
-在安装了稳定版 Rust、C/C++ 构建工具、`pkg-config`、WebKitGTK 4.1、Ayatana AppIndicator、libxdo 开发包和 `dpkg-dev` 的 amd64 Linux 环境，从项目根目录执行 `bash packaging/debian.sh` 即可重新生成 DEB。Windows 安装包定义在 `packaging/windows.wxs`，使用 WiX 3 构建。
+在安装了稳定版 Rust、Python 3、C/C++ 构建工具、`pkg-config`、WebKitGTK 4.1、Ayatana AppIndicator、libxdo 开发包和 `dpkg-dev` 的 amd64 Linux 环境，从项目根目录执行 `bash packaging/debian.sh` 即可重新生成 DEB。Windows 安装包定义在 `packaging/windows.wxs`，使用 WiX 3 构建。
+
+## 操作教学与 Codex Skill
+
+打开「设置 → 打开操作教学」，或点击左侧「操作指南与快捷键」。可以跟着 8 位直通模块练习放置器件、手动画线、切换 HDL 和导出网表，也可直接跳到需要的章节。关闭教学后再打开，会回到本次会话上次阅读的位置。
+
+桌面版在教学的「在 Codex 中使用 EasyArch Skill」一节提供离线导出。发布页另附同版 `EasyArch-0.9.2-skill.zip`，源码位于 [skills/easyarch](skills/easyarch)。解压后将整个 `easyarch` 文件夹放到用户目录的 `.codex/skills/`（自定义配置使用 `$CODEX_HOME/skills/`），即可在 Codex 中使用 `$easyarch`。
 
 ## 导出图纸与检查更新
 
@@ -32,7 +38,7 @@ cd EasyArch
 
 在「设置 → 软件更新」点击「检查更新」。从 0.9.1 开始，发现新版后可在应用内下载，按官方发布清单验证 SHA-256，再点击安装。当前工程有修改时会先保存，取消保存会暂停安装。Windows 安装版启动 MSI 向导，便携版替换当前 EXE 并重启，上一版位于同目录的 `.easyarch-update-*` 备份文件夹。Linux amd64 通过系统授权安装 DEB 并重新打开应用。0.9.0 和更早版本可从 GitHub 发布页安装本版。
 
-底部工具栏的「插入超链接」和「插入图片」均在单击图纸后放置。超链接支持 HTTP 和 HTTPS，可设置显示文字、字体、字号和颜色，双击打开网页，右键编辑。PNG、JPEG 和 WebP 图片支持单文件 8 MiB 以内，随工程保存，右键「图片尺寸」可等比缩放。SVG 导出保留可点击的网址，PNG 和 PDF 保留标注及图片的视觉内容。
+底部工具栏的「插入超链接」和「插入图片」均在单击图纸后放置。超链接可以指向网页或本机文件。桌面版可点击「选择本地文件」，也可粘贴文件的绝对路径或 file:/// 地址。显示文字留空时会使用文件名或网址。双击打开链接，右键可修改目标和文字样式。文件链接保存的是原文件的位置；移动文件后可在这里重新选择。PNG、JPEG 和 WebP 图片支持单文件 8 MiB 以内，随工程保存，右键「图片尺寸」可等比缩放。SVG 导出保留网页和文件链接，PNG 和 PDF 保留标注及图片的视觉内容。
 
 ## 第一次设计：一个 8 位直通模块
 

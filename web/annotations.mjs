@@ -28,6 +28,30 @@ export function webAddress(value) {
   }
 }
 
+export function linkAddress(value) {
+  const web = webAddress(value);
+  if (web) return web;
+  if (typeof value !== "string" || value.length > 4096 || /[\x00-\x1f\x7f]/.test(value)) return null;
+  try {
+    let url;
+    if (/^file:\/\/\//i.test(value)) {
+      url = new URL(value);
+      if (url.search || url.hash || /%(?:00|2f|5c)/i.test(url.pathname)) return null;
+      decodeURIComponent(url.pathname);
+    } else {
+      const drive = /^[a-z]:[\\/]/i.test(value);
+      if (!drive && !/^\/(?!\/)/.test(value)) return null;
+      const path = drive ? "/" + value.replaceAll("\\", "/") : value;
+      url = new URL("file:///");
+      url.pathname = path.split("/").map((part, i) => drive && i === 1 ? part : encodeURIComponent(part)).join("/");
+    }
+    return url.protocol === "file:" && !url.host && !url.pathname.startsWith("//") &&
+      !/%(?:00|2f|5c)/i.test(url.pathname) && url.pathname !== "/" && url.href.length <= 4096 ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function validAnnotation(m) {
   const point = (v) =>
     Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
@@ -44,7 +68,7 @@ export function validAnnotation(m) {
       typeof m.text === "string" &&
       m.text.trim().length > 0 &&
       m.text.length <= 4096 &&
-      (m.url === undefined || !!webAddress(m.url)) &&
+      (m.url === undefined || !!linkAddress(m.url)) &&
       Number.isFinite(m.size) &&
       m.size >= 4 &&
       m.size <= 160 &&
@@ -165,7 +189,7 @@ export function annotationMarkup(m, selected = false, preview = false, forExport
           "</tspan>",
       )
       .join("");
-    const url = webAddress(m.url);
+    const url = linkAddress(m.url);
     const text = (
       '<g data-mark="' +
       esc(m.id) +

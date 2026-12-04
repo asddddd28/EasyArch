@@ -1,10 +1,11 @@
+import { initTutorial } from "./tutorial.mjs";
 import { verilogInterface } from "./module-design.mjs";
 import { diagramSVG, exportDiagram } from "./diagram-export.mjs";
 import { initSettings } from "./settings.mjs";
 import { arrowShapes, linePatterns, markDefaults, wireDefaults, wireInk } from "./line-style.mjs";
 import {
   annotationTypes,
-  webAddress,
+  linkAddress,
   fonts,
   layoutText,
   annotationEnd,
@@ -539,13 +540,7 @@ $("#rename").onclick = () =>
       '" required></label>',
     () => edit(() => (p.name = $("#new-name").value.trim())),
   );
-$("#help").onclick = () =>
-  dialogBox(
-    "操作指南",
-    '<p>单击左侧器件即可放置，也可直接拖到画布，双击画布空白处创建通用模块。按 L 或点击引脚开始，单击设置折点，点引脚、已有导线或交点完成连接。双击留出自由端；右键或 Esc 结束布线并保留已点下的线段。拖动线段可平移该段。</p><p>双击模块编辑接口，右键可进入内部、复用定义或创建独立副本。选中连线可以编辑两端的总线切片。</p><p>从空白处向右拖动，全包围选择；向左拖动，交叉选择。按住 Ctrl 框选可追加。拖动模块移动位置。滚轮缩放，中键拖动画布平移。</p><p class="hint">Ctrl+单击 多选　Ctrl+C/V 复制粘贴　空格 旋转 90°<br>Shift+X 上下翻转　Shift+Y 左右翻转<br>Shift+I 进入内部　Shift+O 返回上一层<br>Shift 正交　Esc 取消　Del 删除　F 适应画布<br>Ctrl+S 保存　Ctrl+Shift+S 另存为　Ctrl+Z 撤销　Ctrl+Y 重做</p>',
-    () => {},
-    "知道了",
-  );
+initTutorial(api);
 function catalogDefinition(type, id) {
   if (type === "user") return defOf(library, id);
   if (type === "def") return defOf(p, id);
@@ -1316,10 +1311,13 @@ function resizeImage(m) {
   });
 }
 async function openMarkLink(mark) {
-  const url = webAddress(mark?.url);
+  const url = linkAddress(mark?.url);
   if (!url) return;
   try {
-    if (api) await api.invoke("open_web_link", { url });
+    if (url.startsWith("file:")) {
+      if (!api) return notify("请在 EasyArch 桌面版中打开本地文件链接。");
+      await api.invoke("open_file_link", { url });
+    } else if (api) await api.invoke("open_web_link", { url });
     else window.open(url, "_blank", "noopener,noreferrer");
   } catch (err) {
     notify("无法打开链接：" + err);
@@ -1329,10 +1327,11 @@ function editText(m, creating = false) {
   const link = m.url !== undefined;
   dialogBox(
     (creating ? "插入" : "编辑") + (link ? "超链接" : "文字"),
-    `<label>${link ? "显示文字（留空使用网址）" : "文字内容"}<textarea id="mark-content" ${link ? "" : "required"} maxlength="4096">` +
+    `<label>${link ? "显示文字（留空使用文件名或网址）" : "文字内容"}<textarea id="mark-content" ${link ? "" : "required"} maxlength="4096">` +
       esc(m.text) +
       "</textarea></label>" +
-      `<label>链接地址<input id="mark-url" type="url" maxlength="4096" placeholder="https://…" value="${esc(m.url ?? "")}" ${creating && link ? "required" : ""}></label>` +
+      `<label>链接地址<input id="mark-url" type="text" maxlength="4096" placeholder="网址或本地文件的完整路径" value="${esc(m.url ?? "")}" ${creating && link ? "required" : ""}></label>` +
+      (api ? '<button type="button" id="mark-pick-file">选择本地文件…</button>' : "") +
       '<label>字体<select id="mark-font">' +
       [...new Set([...fonts, m.font])]
         .map(
@@ -1361,10 +1360,11 @@ function editText(m, creating = false) {
       };
       const address = $("#mark-url").value.trim();
       if (address) {
-        next.url = webAddress(address);
-        if (!next.url) throw Error("请输入有效的 HTTP 或 HTTPS 网页地址。");
+        next.url = linkAddress(address);
+        if (!next.url) throw Error("请输入 HTTP(S) 网址、本地文件的完整路径或 file:/// 地址。");
       } else delete next.url;
-      if (!next.text.trim()) next.text = next.url ?? "";
+      if (!next.text.trim()) next.text = next.url?.startsWith("file:")
+        ? decodeURIComponent(new URL(next.url).pathname.split("/").pop()) : next.url ?? "";
       if (!next.text) throw Error("请输入文字内容");
       const ctx = document.createElement("canvas").getContext("2d");
       ctx.font = next.size + "px " + JSON.stringify(next.font);
@@ -1379,6 +1379,13 @@ function editText(m, creating = false) {
     },
   );
   $("#mark-content").focus();
+  if (api) $("#mark-pick-file").onclick = async () => {
+    const input = $("#mark-url");
+    try {
+      const path = await api.invoke("pick_link_file");
+      if (path && input.isConnected) input.value = path;
+    } catch (err) { $("#error").textContent = String(err); }
+  };
 }
 function editLineStyle(item, isWire) {
   const defaults = isWire ? wireDefaults() : markDefaults;

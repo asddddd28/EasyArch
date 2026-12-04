@@ -7,6 +7,7 @@ import {
   annotationMarkup,
   validAnnotation,
   webAddress,
+  linkAddress,
   selectsAnnotation,
 } from "../web/annotations.mjs";
 import { blank, definition, graph, netlist, validate } from "../web/model.mjs";
@@ -25,9 +26,27 @@ test("embedded images and web links round-trip without adding nets or external d
   assert.doesNotMatch(annotationMarkup(text), /<a href=/);
   assert.match(annotationMarkup({...image,angle:90}), /width="30" height="60"/);
   assert.equal(validAnnotation({...image,src:"https://example.org/a.png"}),false);
-  for (const url of ["file:///tmp/x", "javascript:alert(1)", "https://user:pass@example.org", "//example.org"]) {
+  for (const url of ["javascript:alert(1)", "https://user:pass@example.org", "//example.org"]) {
     assert.equal(webAddress(url),null);
     assert.equal(validAnnotation({...text,url}),false);
+  }
+});
+
+test("local file links preserve literal path characters across save, reopen and SVG export", () => {
+  const p = blank();
+  for (const [path, url] of [
+    [String.raw`D:\架构 文档\接口#1%.pdf`, "file:///D:/%E6%9E%B6%E6%9E%84%20%E6%96%87%E6%A1%A3/%E6%8E%A5%E5%8F%A3%231%25.pdf"],
+    ["/home/me/plan #1%20.pdf", "file:///home/me/plan%20%231%2520.pdf"],
+  ]) {
+    assert.equal(linkAddress(path), url);
+    assert.equal(linkAddress(url), url);
+    const mark = { id: "doc", kind: "text", text: "接口说明", size: 12, font: "Arial", color: "#1566aa", a: [0,0], b: [60,20], url };
+    p.root.annotations = [mark];
+    assert.deepEqual(validate(JSON.parse(JSON.stringify(p))), p);
+    assert.ok(annotationMarkup(mark,false,false,true).includes('href="' + url + '"'));
+  }
+  for (const value of ["file://server/share/test", "data:text/plain,foo", "file:////server/share", "file:///tmp/a%00b", "file:///tmp/%xx"]) {
+    assert.equal(linkAddress(value), null);
   }
 });
 

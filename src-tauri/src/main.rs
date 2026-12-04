@@ -134,6 +134,19 @@ async fn write_json(
 }
 
 #[tauri::command]
+async fn export_skill(window: tauri::Window) -> Result<Option<PathBuf>, String> {
+    let name = concat!("EasyArch-", env!("CARGO_PKG_VERSION"), "-skill.zip");
+    let Some(path) = picker::choose(&window, Some(name), None, "zip")? else {
+        return Ok(None);
+    };
+    atomic_write(
+        &path,
+        include_bytes!(concat!(env!("OUT_DIR"), "/easyarch-skill.zip")),
+    )?;
+    Ok(Some(path))
+}
+
+#[tauri::command]
 async fn write_diagram(
     window: tauri::Window,
     name: String,
@@ -213,6 +226,57 @@ fn open_release_page() -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn pick_link_file(window: tauri::Window) -> Result<Option<PathBuf>, String> {
+    picker::choose(&window, None, None, "")
+}
+
+#[tauri::command]
+fn open_file_link(url: String) -> Result<(), String> {
+    let url = tauri::Url::parse(&url).map_err(|_| "文件地址无效")?;
+    if url.scheme() != "file"
+        || url.host().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || url.path().starts_with("//")
+    {
+        return Err("请选择本机上的文件".into());
+    }
+    let path = url.to_file_path().map_err(|_| "文件路径不适用于当前系统")?;
+    #[cfg(windows)]
+    if !matches!(path.components().next(), Some(std::path::Component::Prefix(p)) if matches!(p.kind(), std::path::Prefix::Disk(_)))
+    {
+        return Err("请选择本机磁盘上的文件".into());
+    }
+    if !path.is_absolute() || !path.is_file() {
+        return Err(format!(
+            "找不到文件：{}。可右键编辑链接并重新选择。",
+            path.display()
+        ));
+    }
+    let target = path.to_str().ok_or("文件路径编码无效")?;
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Shell::{
+            AssocIsDangerous, SHOpenWithDialog, OAIF_EXEC, OPENASINFO,
+        };
+        let wide: Vec<_> = target.encode_utf16().chain(Some(0)).collect();
+        if unsafe { AssocIsDangerous(wide.as_ptr()) } != 0 {
+            let info = OPENASINFO {
+                pcszFile: wide.as_ptr(),
+                pcszClass: std::ptr::null(),
+                oaifInFlags: OAIF_EXEC,
+            };
+            let result = unsafe { SHOpenWithDialog(std::ptr::null_mut(), &info) };
+            if result < 0 && result != 0x800704c7u32 as i32 {
+                return Err("无法选择打开文件的应用".into());
+            }
+            return Ok(());
+        }
+    }
+    open_target(target)
+}
+
+#[tauri::command]
 fn open_web_link(url: String) -> Result<(), String> {
     let url = tauri::Url::parse(&url).map_err(|_| "链接地址无效")?;
     if !matches!(url.scheme(), "https" | "http")
@@ -222,10 +286,14 @@ fn open_web_link(url: String) -> Result<(), String> {
     {
         return Err("仅支持 HTTP 或 HTTPS 网页地址".into());
     }
+    open_target(url.as_str())
+}
+
+fn open_target(target: &str) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
         use windows_sys::Win32::UI::Shell::ShellExecuteW;
-        let target: Vec<_> = url.as_str().encode_utf16().chain(Some(0)).collect();
+        let target: Vec<_> = target.encode_utf16().chain(Some(0)).collect();
         let result = unsafe {
             ShellExecuteW(
                 std::ptr::null_mut(),
@@ -237,12 +305,12 @@ fn open_web_link(url: String) -> Result<(), String> {
             )
         };
         if result as isize <= 32 {
-            return Err("系统浏览器无法打开链接".into());
+            return Err("系统未能打开链接，请检查默认应用".into());
         }
     }
     #[cfg(target_os = "linux")]
     std::process::Command::new("xdg-open")
-        .arg(url.as_str())
+        .arg(target)
         .spawn()
         .map_err(|e| e.to_string())?;
     Ok(())
@@ -290,9 +358,12 @@ fn main() {
             open_project,
             write_json,
             write_diagram,
+            export_skill,
             latest_release_tag,
             open_release_page,
             open_web_link,
+            pick_link_file,
+            open_file_link,
             updater::prepare_update,
             updater::install_update,
             save_project,

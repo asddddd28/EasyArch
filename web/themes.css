@@ -10,6 +10,42 @@
   width: min(555px, 94vw);
   overflow: hidden;
 }
+#tutorial {
+  width: min(620px, 94vw);
+}
+#tutorial[open] {
+  display: flex;
+  flex-direction: column;
+}
+.tutorial-body {
+  overflow: auto;
+  padding: 18px 22px;
+  line-height: 1.65;
+}
+.tutorial-body label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+#tutorial-topic {
+  width: 100%;
+  padding: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--control-line);
+}
+#tutorial-lesson p {
+  font-weight: 650;
+}
+#tutorial-lesson ol {
+  padding-inline-start: 1.6em;
+}
+#tutorial-lesson li + li {
+  margin-top: .75em;
+}
+#tutorial-status {
+  overflow-wrap: anywhere;
+}
 #settings-form {
   display: flex;
   flex-direction: column;
