@@ -19,6 +19,17 @@ import {
   junctionNode,
 } from "../web/model.mjs";
 import { symbolFor } from "../web/symbols.mjs";
+test("tapping a styled wire copies its stroke and leaves arrowheads at the original ends", () => {
+  const stroke = { width: 6, color: "#551122", pattern: "dashDot" };
+  const w = wire(endpoint("A", "p"), endpoint("B", "p"));
+  w.style = { ...stroke, startArrow: "triangle", endArrow: "circle" };
+  w.route = [[0, 0], [40, 0]];
+  const sheet = { links: [w] };
+  attachTarget(sheet, { pt: [20, 0] }, (line) => line.route, () => 1);
+  assert.deepEqual(sheet.links.map((line) => line.style), [
+    { ...stroke, startArrow: "triangle" }, { ...stroke, endArrow: "circle" },
+  ]);
+});
 test("all newly placed preset terminals lie on the placement grid and remain distinct", () => {
   for (const step of [2, 4, 8, 16, 32])
     for (const [kind, name, , pins] of templates) {
@@ -257,6 +268,9 @@ test("two-arm chains retain the routed corners, outer slices and selectable wire
     const parts = routes.map((r, i) => {
       const reverse = mask & (1 << i);
       const w = wire(ends[reverse ? i + 1 : i], ends[reverse ? i : i + 1]);
+      w.style = { color: "#226688", width: 4, pattern: "dash" };
+      if (i === 0) w.style[reverse ? "endArrow" : "startArrow"] = "open";
+      if (i === 2) w.style[reverse ? "startArrow" : "endArrow"] = "diamond";
       w.route = reverse ? [...r].reverse() : r;
       return w;
     });
@@ -278,6 +292,11 @@ test("two-arm chains retain the routed corners, outer slices and selectable wire
     assert.equal(g.junctions.length, 0);
     assert.equal(g.links.length, 1);
     const [w] = g.links;
+    assert.deepEqual(w.style, {
+      color: "#226688", width: 4, pattern: "dash",
+      startArrow: w.a.node === a.id ? "open" : "diamond",
+      endArrow: w.a.node === a.id ? "diamond" : "open",
+    });
     const expected = [
       [0, 0],
       [32, 0],

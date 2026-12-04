@@ -9,10 +9,91 @@ import {
   savePreferences,
 } from "./preferences.mjs";
 
+const releasesEndpoint =
+  "https://api.github.com/repos/asddddd28/EasyArch/releases/latest";
+
+function stableVersion(value) {
+  const match =
+    /^(?:v)?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\+[\w.-]+)?$/i.exec(
+      value,
+    );
+  if (!match) throw Error("版本号格式无效");
+  return match.slice(1, 4).map(Number);
+}
+
+function initUpdateCheck(field) {
+  const button = field("check-updates"),
+    message = field("update-status"),
+    release = field("update-release");
+  const desktop = window.__TAURI__?.core ?? window.__TAURI_INTERNALS__;
+  if (desktop)
+    release.onclick = async (event) => {
+      event.preventDefault();
+      try {
+        await desktop.invoke("open_release_page");
+      } catch {
+        message.textContent =
+          "无法打开浏览器。可访问 github.com/asddddd28/EasyArch/releases";
+      }
+    };
+  button.onclick = async () => {
+    button.disabled = true;
+    release.hidden = true;
+    message.hidden = false;
+    message.textContent = "正在检查更新…";
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 10000);
+    try {
+      const response = await fetch(releasesEndpoint, {
+        signal: abort.signal,
+        headers: { Accept: "application/vnd.github+json" },
+        cache: "no-store",
+      });
+      if (response.status === 404) {
+        message.textContent = "GitHub 暂无正式发布版本。";
+        return;
+      }
+      if (!response.ok) throw Error("HTTP " + response.status);
+      const published = await response.json();
+      const latest = stableVersion(published.tag_name);
+      const installed = stableVersion(
+        document
+          .querySelector("footer .version")
+          .textContent.trim()
+          .split(/\s+/)
+          .at(-1),
+      );
+      const firstDifference = latest.findIndex((n, i) => n !== installed[i]);
+      const newer =
+        firstDifference >= 0 &&
+        latest[firstDifference] > installed[firstDifference];
+      message.textContent = newer
+        ? "发现新版本 v" +
+          latest.join(".") +
+          "，当前为 v" +
+          installed.join(".") +
+          "。"
+        : firstDifference < 0
+          ? "当前已是最新正式版 v" + latest.join(".") + "。"
+          : "当前版本高于最新正式版 v" + latest.join(".") + "。";
+      release.hidden = !newer;
+    } catch (error) {
+      message.textContent =
+        (error.name === "AbortError" ? "检查更新超时。" : "无法检查更新。") +
+        " 请稍后重试或打开发布页。";
+      release.hidden = false;
+    } finally {
+      clearTimeout(timeout);
+      button.disabled = false;
+    }
+  };
+}
+
 export function initSettings(getInfo) {
   const dialog = document.querySelector("#settings-dialog");
   const form = dialog.querySelector("form");
   const field = (id) => dialog.querySelector("#" + id);
+  initUpdateCheck(field);
   const spacing = field("setting-spacing"),
     visible = field("setting-visible"),
     snap = field("setting-snap"),
@@ -87,7 +168,9 @@ export function initSettings(getInfo) {
     field("settings-version").textContent =
       document.querySelector("footer .version").textContent;
     field("settings-runtime").textContent = info.desktop
-      ? "Windows 桌面 · Tauri / WebView2"
+      ? /Linux/i.test(navigator.userAgent)
+        ? "Linux 桌面 · Tauri / WebKitGTK"
+        : "Windows 桌面 · Tauri / WebView2"
       : "浏览器";
     field("settings-project").textContent = info.project;
     error.hidden = true;

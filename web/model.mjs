@@ -1,5 +1,6 @@
 import { syncPortPlacements, hdlImplementation } from "./module-design.mjs";
 import { validAnnotation } from "./annotations.mjs";
+import { validLineStyle } from "./line-style.mjs";
 import { validSymbol, migratePortOutline } from "./symbols.mjs";
 export const uid = () => crypto.randomUUID();
 export const pin = (name, dir, width = null, id = uid()) => ({
@@ -178,6 +179,7 @@ export function validate(p) {
       "模块实例无效。",
     );
     for (const w of g.links) {
+      assert(validLineStyle(w.style, true), "导线样式无效。");
       assert(
         w.route === undefined ||
           (Array.isArray(w.route) &&

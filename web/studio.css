@@ -679,6 +679,12 @@ dialog::backdrop {
 #symbol-paper:not([data-tool="select"]) {
   cursor: crosshair;
 }
+#symbol-paper[data-tool="pan"] {
+  cursor: grab;
+}
+#symbol-paper[data-panning], #symbol-paper[data-panning] * {
+  cursor: grabbing;
+}
 #symbol-paper .picked {
   stroke: #297853;
 }
@@ -975,17 +981,10 @@ footer .version {
   stroke-linejoin: round;
 }
 .mark-ink {
-  stroke: #73849a;
-  stroke-width: 1.8;
   pointer-events: none;
-}
-.annotation.selected .mark-ink {
-  stroke: #b36c22;
-  stroke-width: 2.4;
 }
 .mark-hit {
   stroke: transparent;
-  stroke-width: 10;
   pointer-events: stroke;
   cursor: move;
 }

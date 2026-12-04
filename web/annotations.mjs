@@ -1,4 +1,5 @@
 import { esc } from "./icons.mjs";
+import { markDefaults, validLineStyle } from "./line-style.mjs";
 import { selectsBounds, selectsRoute } from "./marquee.mjs";
 
 export const fonts = [
@@ -34,7 +35,7 @@ export function validAnnotation(m) {
       /^#[a-f0-9]{6}$/i.test(m.color) &&
       [0, 90, 180, 270].includes(m.angle ?? 0)
     );
-  if (!annotationTypes.has(m.kind)) return false;
+  if (!annotationTypes.has(m.kind) || !validLineStyle(m.style)) return false;
   const dx = Math.abs(m.a[0] - m.b[0]),
     dy = Math.abs(m.a[1] - m.b[1]);
   if (m.kind === "line" || m.kind === "arrow") return dx + dy > 0;
@@ -185,6 +186,7 @@ export function annotationMarkup(m, selected = false, preview = false) {
         .map((pt) => pt.join(","))
         .join(" ") +
       '"';
+  const { color = markDefaults.color, width = markDefaults.width } = m.style ?? {};
   return (
     '<g class="annotation' +
     (selected ? " selected" : "") +
@@ -193,9 +195,10 @@ export function annotationMarkup(m, selected = false, preview = false) {
     "><title>" +
     annotationTypes.get(m.kind) +
     "标记</title>" +
+    (selected ? shape + ` stroke="var(--canvas-selectedWire)" stroke-width="${width + 3}"/>` : "") +
     shape +
-    ' class="mark-ink"/>' +
-    (preview ? "" : shape + ' class="mark-hit"/>') +
+    ` class="mark-ink" stroke="${color}" stroke-width="${width}"/>` +
+    (preview ? "" : shape + ` class="mark-hit" stroke-width="${Math.max(10, width + 2)}"/>`) +
     "</g>"
   );
 }

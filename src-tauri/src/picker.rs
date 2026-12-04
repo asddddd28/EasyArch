@@ -9,6 +9,7 @@ pub fn choose(
     window: &tauri::Window,
     name: Option<&str>,
     directory: Option<&Path>,
+    extension: &str,
 ) -> Result<Option<PathBuf>, String> {
     let mut file = vec![0u16; 32768];
     if let Some(name) = name {
@@ -16,8 +17,15 @@ pub fn choose(
             *dst = src;
         }
     }
-    let filter: Vec<_> = "EasyArch JSON (*.json)\0*.json\0\0".encode_utf16().collect();
-    let ext: Vec<_> = "json\0".encode_utf16().collect();
+    let filter: Vec<_> = format!(
+        "EasyArch {} (*.{})\0*.{}\0\0",
+        extension.to_uppercase(),
+        extension,
+        extension
+    )
+    .encode_utf16()
+    .collect();
+    let ext: Vec<_> = extension.encode_utf16().chain(Some(0)).collect();
     let flags = OFN_EXPLORER
         | OFN_NOCHANGEDIR
         | OFN_PATHMUSTEXIST

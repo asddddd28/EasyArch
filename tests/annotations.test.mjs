@@ -19,6 +19,7 @@ test("marks round-trip on top and nested sheets without changing exported connec
     g.annotations = [...annotationTypes.keys()].map((kind) => ({
       id: kind,
       kind,
+      style: { color: "#551122", width: 5 },
       a: [16, 16],
       b: annotationEnd(kind, [16, 16], [-16, -8], false),
     }));

@@ -23,6 +23,7 @@ import { grid, gridControl, snap, orthoPoint } from "./geometry.mjs";
 
 const tools = [
   ["select", "选择", "cursor"],
+  ["pan", "平移视图", "hand"],
   ["line", "直线", "wire"],
   ["curve", "曲线", "edit"],
   ["rect", "矩形", "module"],
@@ -86,14 +87,15 @@ export function editSymbol(def, commit) {
     redo = [];
   const width = () => draft.width ?? 160,
     height = () => draft.height ?? 100;
+  let viewOffset = [0, 0];
   let style = { size: 12, font: fonts[0], color: "#273b31" };
   const page = document.createElement("section");
   page.id = "symbol-page";
   page.innerHTML = `<header><button id="symbol-exit">← 返回电路</button><strong>符号编辑</strong><span>${esc(def.name)}</span><button class="accent" id="symbol-apply">应用并返回</button></header>
-    <div class="sym-work"><aside class="sym-tools"><h3>绘图工具</h3>${tools.map(([k, n, i]) => '<button data-tool="' + k + '">' + icon(i) + " " + n + "</button>").join("")}</aside>
+    <div class="sym-work"><aside class="sym-tools"><h3>绘图工具</h3>${tools.map(([k, n, i]) => '<button data-tool="' + k + '">' + icon(i) + " " + n + "</button>").join("")}<button id="sym-fit">${icon("fit")} 视图居中</button></aside>
     <div class="sym-stage"><svg id="symbol-paper" aria-label="符号绘图区" role="application">
       <defs><pattern id="symbol-grid" patternUnits="userSpaceOnUse"><circle r=".52" fill="#9cae9c"/></pattern></defs>
-      <rect x="-100%" y="-100%" width="300%" height="300%" fill="url(#symbol-grid)"/>
+      <rect id="sym-grid-area" fill="url(#symbol-grid)"/>
       <rect id="sym-frame" fill="none" stroke="#7c9c76" stroke-dasharray="3 2" stroke-width=".7"/>
       <g id="symbol-layer"></g><path id="sym-resize" aria-label="拖动调整边框大小" d="M-5 3L3 -5V3Z" fill="#538453"/>
     </svg></div><aside class="sym-settings"><h3>符号边界</h3><div class="sym-pair"><label>宽度<input id="sym-width" type="number" min="24" max="${symbolSizeLimit}"></label><label>高度<input id="sym-height" type="number" min="24" max="${symbolSizeLimit}"></label></div>
@@ -196,15 +198,23 @@ export function editSymbol(def, commit) {
       }
     }
   }
+  function updateView() {
+    if (g?.kind === "resize") return;
+    const w = width(), h = height();
+    const box = [viewOffset[0] - w * 0.14, viewOffset[1] - h * 0.16, w * 1.28, h * 1.32];
+    paper.setAttribute("viewBox", box.join(" "));
+    const scale = Math.min(paper.clientWidth / box[2], paper.clientHeight / box[3]);
+    if (!scale) return;
+    const visibleW = paper.clientWidth / scale, visibleH = paper.clientHeight / scale;
+    const area = $("sym-grid-area");
+    area.setAttribute("x", box[0] + (box[2] - visibleW) / 2);
+    area.setAttribute("y", box[1] + (box[3] - visibleH) / 2);
+    area.setAttribute("width", visibleW);
+    area.setAttribute("height", visibleH);
+  }
   function paint() {
-    const w = width(),
-      h = height(),
-      part = draft.parts[active];
-    if (g?.kind !== "resize")
-      paper.setAttribute(
-        "viewBox",
-        [-w * 0.14, -h * 0.16, w * 1.28, h * 1.32].join(" "),
-      );
+    const w = width(), h = height(), part = draft.parts[active];
+    updateView();
     $("sym-frame").setAttribute("width", w);
     $("sym-frame").setAttribute("height", h);
     $("sym-resize").setAttribute("transform", `translate(${w} ${h})`);
@@ -249,7 +259,9 @@ export function editSymbol(def, commit) {
     $("sym-size").value = t.size ?? 12;
     $("sym-color").value = t.color ?? "#273b31";
     $("sym-tip").textContent =
-      tool === "select"
+      tool === "pan"
+        ? "拖动画布平移视图。使用其他工具时也可按住鼠标中键拖动。"
+        : tool === "select"
         ? "向右框选完整对象，向左框选相交对象，Ctrl 追加。拖动图形、引脚或脚名可移动所选对象。"
         : tool === "text"
           ? "选择字号、字体与颜色，再单击放置文字。"
@@ -258,6 +270,13 @@ export function editSymbol(def, commit) {
   }
   function cancelDrag() {
     if (!g) return;
+    if (g.kind === "pan") {
+      viewOffset = g.offset;
+      g = null;
+      delete paper.dataset.panning;
+      updateView();
+      return;
+    }
     draft = JSON.parse(g.before);
     const saved = g.selection;
     g = null;
@@ -268,6 +287,7 @@ export function editSymbol(def, commit) {
   async function finish(apply) {
     if (apply) commit(structuredClone(draft));
     abort.abort();
+    viewObserver.disconnect();
     ungrid();
     page.remove();
     background.forEach((el) => (el.inert = false));
@@ -286,6 +306,13 @@ export function editSymbol(def, commit) {
   }
   const abort = new AbortController(),
     listen = { signal: abort.signal };
+  const viewObserver = new ResizeObserver(updateView);
+  viewObserver.observe(paper);
+  $("sym-fit").onclick = () => {
+    cancelDrag();
+    viewOffset = [0, 0];
+    updateView();
+  };
   window.addEventListener("easyarch-close-symbol", () => ask(true), listen);
   $("symbol-exit").onclick = () => ask();
   $("symbol-apply").onclick = () => finish(true);
@@ -300,7 +327,7 @@ export function editSymbol(def, commit) {
     b.onclick = () => {
       cancelDrag();
       tool = b.dataset.tool;
-      resetSel();
+      if (tool !== "pan" && tool !== "select") resetSel();
       paint();
     };
   $("sym-back").onclick = () => history(true);
@@ -443,7 +470,15 @@ export function editSymbol(def, commit) {
     return targets;
   }
   paper.onpointerdown = (e) => {
-    if (e.button !== 0 || g) return;
+    if (g) return;
+    if (e.button === 1 || (e.button === 0 && tool === "pan")) {
+      e.preventDefault();
+      g = { kind: "pan", offset: [...viewOffset], x: e.clientX, y: e.clientY, scale: paper.getScreenCTM().a, pointer: e.pointerId };
+      paper.dataset.panning = "";
+      paper.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (e.button !== 0) return;
     document.activeElement?.blur();
     const start = pt(e),
       [x, y] = start,
@@ -511,6 +546,12 @@ export function editSymbol(def, commit) {
   };
   paper.onpointermove = (e) => {
     if (!g) return;
+    if (g.kind === "pan") {
+      if (e.pointerId !== g.pointer) return;
+      viewOffset = [g.offset[0] - (e.clientX - g.x) / g.scale, g.offset[1] - (e.clientY - g.y) / g.scale];
+      updateView();
+      return;
+    }
     if (g.kind === "marquee") {
       const [x, y] = raw(e);
       g.box = selectionBox(g.origin, { x, y });
@@ -615,9 +656,12 @@ export function editSymbol(def, commit) {
     }
     paint();
   };
-  paper.onpointerup = () => {
+  paper.onpointerup = (e) => {
     if (g) {
-      remember(g.before);
+      if (g.kind === "pan") {
+        if (e.pointerId !== g.pointer) return;
+        delete paper.dataset.panning;
+      } else remember(g.before);
       g = null;
       paint();
     }

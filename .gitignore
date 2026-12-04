@@ -3,3 +3,4 @@
 /references/
 /legacy-builds/
 /*.exe
+/dist/

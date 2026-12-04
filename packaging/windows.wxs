@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="EasyArch" Language="1033" Version="$(var.Version)" Manufacturer="EasyArch" UpgradeCode="88F3530B-D361-47B6-978B-F10CB200289A">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of EasyArch is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="EasyArch">
+          <Component Id="Application" Guid="F308EB72-87B1-40E8-BA22-AE7FE388171D" Win64="yes">
+            <File Id="EasyArchExecutable" Source="$(var.Executable)" KeyPath="yes">
+              <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="EasyArch" Advertise="yes" WorkingDirectory="INSTALLDIR" />
+            </File>
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+    <Icon Id="AppIcon.ico" SourceFile="src-tauri/icons/icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+    <Feature Id="Complete" Title="EasyArch" Level="1"><ComponentRef Id="Application" /></Feature>
+  </Product>
+</Wix>

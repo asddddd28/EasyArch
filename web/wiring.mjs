@@ -80,6 +80,11 @@ function segmentAt(pt, pts) {
 }
 function splitWire(g, w, pts, i, pt, end) {
   const next = wire({ ...end }, w.b);
+  if (w.style) {
+    next.style = { ...w.style };
+    delete next.style.startArrow;
+    delete w.style.endArrow;
+  }
   next.route = compact([pt, ...pts.slice(i)]);
   w.route = compact([...pts.slice(0, i), pt]);
   w.b = { ...end };
@@ -294,6 +299,18 @@ export function mergeWireJunctions(g, routeOf, pinWidth) {
     );
     const first = chain[0],
       last = chain.at(-1);
+    if (chain.some((part) => part.wire.style)) {
+      const arrowAt = ({ wire, side }) => wire.style?.[side === "a" ? "startArrow" : "endArrow"];
+      const startArrow = arrowAt(first);
+      const endArrow = arrowAt({ wire: last.wire, side: other(last.side) });
+      const style = { ...(wire.style ?? chain.find((part) => part.wire.style).wire.style) };
+      delete style.startArrow;
+      delete style.endArrow;
+      if (startArrow) style.startArrow = startArrow;
+      if (endArrow) style.endArrow = endArrow;
+      if (Object.keys(style).length) wire.style = style;
+      else delete wire.style;
+    }
     wire.a = first.wire[first.side];
     wire.b = last.wire[other(last.side)];
     wire.route = points.length === 1 ? [points[0], points[0]] : points;

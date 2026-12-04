@@ -1,5 +1,7 @@
 import { verilogInterface } from "./module-design.mjs";
+import { diagramSVG, exportDiagram } from "./diagram-export.mjs";
 import { initSettings } from "./settings.mjs";
+import { arrowShapes, linePatterns, markDefaults, wireDefaults, wireInk } from "./line-style.mjs";
 import {
   annotationTypes,
   fonts,
@@ -96,7 +98,6 @@ let p = preset(),
   drag = null;
 let routes = new Map(),
   terminals = [],
-  degrees = new Map(),
   suppressDouble = 0;
 let groupNodes = new Set(),
   groupWires = new Set(),
@@ -387,11 +388,9 @@ $("#picker").onchange = async (e) => {
     e.target.value = "";
   }
 };
-function download(name, contents) {
+function download(name, contents, mime = "application/json") {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([contents], { type: "application/json" }),
-  );
+  a.href = URL.createObjectURL(new Blob([contents], { type: mime }));
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -460,7 +459,56 @@ async function save(as = false, exporting = false) {
   }
 }
 $("#save").onclick = () => save();
-$("#export").onclick = () => save(false, true);
+$("#export").onclick = (e) => {
+  const { left, bottom } = e.currentTarget.getBoundingClientRect();
+  popup(left, bottom + 5, [
+    ["结构网表（JSON）", () => save(false, true)],
+    ...(!board.hidden
+      ? [
+          ["当前图纸（PNG）", () => saveDiagram("png")],
+          ["当前图纸（SVG）", () => saveDiagram("svg")],
+          ["当前图纸（PDF）", () => saveDiagram("pdf")],
+        ]
+      : []),
+  ]);
+};
+async function saveDiagram(format) {
+  if (fileBusy || board.hidden) return;
+  if (
+    !layout.length &&
+    !sheet().links.length &&
+    !sheet().annotations?.length &&
+    !sheet().junctions?.length
+  ) {
+    notify("当前图纸为空");
+    return;
+  }
+  fileBusy = true;
+  try {
+    const title = [p.name, owner()?.name].filter(Boolean).join(" - ");
+    const name =
+      (title.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").slice(0, 140) ||
+        "EasyArch") +
+      "." +
+      format;
+    const svg = diagramSVG(board, diagramMarkup(true));
+    const file = await exportDiagram(svg, format);
+    if (api) {
+      const data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      if (!(await api.invoke("write_diagram", { name, format, data }))) return;
+    } else download(name, file, file.type);
+    notify("图纸已导出 · " + format.toUpperCase());
+  } catch (err) {
+    notify("导出失败 · " + err);
+  } finally {
+    fileBusy = false;
+  }
+}
 $("#files").onclick = (e) => {
   const r = e.currentTarget.getBoundingClientRect();
   popup(r.left, r.bottom + 5, [
@@ -1264,9 +1312,64 @@ function editText(m, creating = false) {
   );
   $("#mark-content").focus();
 }
-function selectedText() {
+function editLineStyle(item, isWire) {
+  const defaults = isWire ? wireDefaults() : markDefaults;
+  const style = item.style ?? {};
+  let reset = false;
+  function select(label, key, options, fallback) {
+    return `<label>${label}<select id="style-${key}">` +
+      Object.entries(options).map(([value, text]) =>
+        `<option value="${value}" ${value === (style[key] ?? fallback) ? "selected" : ""}>${text}</option>`
+      ).join("") + "</select></label>";
+  }
+  const arrowField = (side, key) => {
+    const e = item[side];
+    const node = sheet().nodes.find((n) => n.id === e.node);
+    const pin = portOf(p, sheet(), owner(), e);
+    const name = [node?.label, pin?.name].filter(Boolean).join(" · ");
+    return select(`端点 ${side.toUpperCase()} 箭头 · ${esc(name)}`, key, arrowShapes, "none");
+  };
+  dialogBox(isWire ? "导线属性" : "标记样式",
+    `<label>线条颜色<input id="style-color" type="color" value="${style.color ?? defaults.color}"></label>
+     <label>线宽（画布单位）<input id="style-width" type="number" min="0.5" max="12" step="any" required value="${style.width ?? defaults.width}"></label>` +
+    (isWire ? select("线形", "pattern", linePatterns, "solid") +
+      arrowField("a", "startArrow") + arrowField("b", "endArrow") : "") +
+    '<button type="button" id="style-reset">恢复默认样式</button>',
+    () => {
+      const next = {};
+      const color = $("#style-color").value;
+      const width = $("#style-width").valueAsNumber;
+      if (color !== defaults.color || (!reset && style.color !== undefined)) next.color = color;
+      if (width !== defaults.width || (!reset && style.width !== undefined)) next.width = width;
+      if (isWire) {
+        for (const [key, fallback] of [["pattern", "solid"], ["startArrow", "none"], ["endArrow", "none"]]) {
+          const value = $("#style-" + key).value;
+          if (value !== fallback) next[key] = value;
+        }
+      }
+      if (JSON.stringify(next) === JSON.stringify(style)) return;
+      edit(() => {
+        if (Object.keys(next).length) item.style = next;
+        else delete item.style;
+      });
+    });
+  $("#style-reset").onclick = () => {
+    reset = true;
+    $("#style-color").value = defaults.color;
+    $("#style-width").value = defaults.width;
+    if (isWire) {
+      $("#style-pattern").value = "solid";
+      $("#style-startArrow").value = $("#style-endArrow").value = "none";
+    }
+  };
+}
+function selectedMark() {
   if (marks.size !== 1 || chosenNodes().size || chosenWires().size) return null;
-  return sheet().annotations?.find((a) => a.kind === "text" && marks.has(a.id));
+  return sheet().annotations?.find((a) => marks.has(a.id));
+}
+function selectedText() {
+  const mark = selectedMark();
+  return mark?.kind === "text" ? mark : null;
 }
 function inspector() {
   const scope = owner(),
@@ -1307,7 +1410,8 @@ function inspector() {
       kv("模块实例", nodeCount) +
       kv("信号连接", wireCount) +
       (marks.size ? kv("图形标记", marks.size) : "") +
-      (selectedText() ? act("text", "text", "编辑文字与样式") : "") +
+      (selectedText() ? act("text", "text", "编辑文字与样式") :
+        selectedMark() ? act("markStyle", "edit", "标记样式") : "") +
       act("remove", "trash", "删除所选对象");
   } else if (iface) {
     const pin = iface.d.pins[0];
@@ -1370,6 +1474,7 @@ function inspector() {
       " WIRE</div><strong>信号连接</strong></div>" +
       kv("端点 A", desc(w.a)) +
       kv("端点 B", desc(w.b)) +
+      act("wireStyle", "settings", "导线属性") +
       act("slice", "edit", "编辑总线切片") +
       act("remove", "trash", "删除连线");
   } else {
@@ -1402,6 +1507,8 @@ $("#properties").onclick = (e) => {
       interface: () => editDefinition(owner(), null, false),
       designMode: switchDesignMode,
       text: () => editText(selectedText()),
+      markStyle: () => editLineStyle(selectedMark(), false),
+      wireStyle: () => editLineStyle(selectedWire(), true),
       edit: editNode,
       symbol: openSymbol,
       enter,
@@ -1738,27 +1845,28 @@ function connectPlacement(nodes, links = []) {
 }
 function draw() {
   buildLayout();
+  world.innerHTML = diagramMarkup();
+  transform();
+}
+function diagramMarkup(forExport = false) {
   const annotations = sheet().annotations ?? [];
   let out = annotations
     .filter((m) => m.kind !== "text")
-    .map((m) => annotationMarkup(m, marks.has(m.id)))
+    .map((m) => annotationMarkup(m, !forExport && marks.has(m.id)))
     .join("");
   let names = "";
-  const wires = chosenWires(),
-    nodes = chosenNodes();
-  routes = new Map();
-  degrees = new Map();
+  const wires = forExport ? new Set() : chosenWires(),
+    nodes = forExport ? new Set() : chosenNodes();
+  const wireRoutes = new Map(),
+    pinDegrees = new Map();
   const contactDots = new Set();
   for (const w of sheet().links) {
     for (const e of [w.a, w.b]) {
       const k = idKey(e.node, e.port);
-      degrees.set(k, (degrees.get(k) ?? 0) + 1);
+      pinDegrees.set(k, (pinDegrees.get(k) ?? 0) + 1);
     }
-    const pts = routeOf(w),
-      color = wires.has(w.id)
-        ? "var(--canvas-selectedWire)"
-        : "var(--canvas-wire)";
-    routes.set(w.id, pts);
+    const pts = routeOf(w);
+    wireRoutes.set(w.id, pts);
     if (
       pts.length &&
       pts.every((pt) => Math.hypot(pt[0] - pts[0][0], pt[1] - pts[0][1]) < 1e-6)
@@ -1769,11 +1877,7 @@ function draw() {
     out +=
       '<g class="wpath" data-wire="' +
       esc(w.id) +
-      '"><polyline points="' +
-      pointsAttr(pts) +
-      '" stroke="' +
-      color +
-      '" fill="none" stroke-width="var(--canvas-wire-width)" pointer-events="none"/>';
+      '">' + wireInk(pts, w.style, wires.has(w.id));
     for (let i = 1; i < pts.length; i++)
       out +=
         '<line data-seg="' +
@@ -1786,7 +1890,7 @@ function draw() {
         pts[i][0] +
         '" y2="' +
         pts[i][1] +
-        '" stroke="transparent" stroke-width="12"/>';
+        `" stroke="transparent" stroke-width="${Math.max(12, (w.style?.width ?? 0) + 2)}"/>`;
     if (wires.has(w.id))
       for (const [x, y] of pts)
         out +=
@@ -1794,12 +1898,10 @@ function draw() {
           (x - 2) +
           '" y="' +
           (y - 2) +
-          '" width="4" height="4" fill="' +
-          color +
-          '" pointer-events="none"/>';
+          '" width="4" height="4" fill="var(--canvas-selectedWire)" pointer-events="none"/>';
     out += "</g>";
   }
-  if (pending && hover)
+  if (!forExport && pending && hover)
     out +=
       '<polyline id="wire-preview" points="' +
       pointsAttr([...sketch, ...hover]) +
@@ -1847,7 +1949,10 @@ function draw() {
     for (const a of symbol.pins) {
       const s = d.pins.find((s) => s.id === a.port),
         peer = it.bound ? boundary : n.id,
-        ready = pending?.end?.node === peer && pending?.end?.port === s.id;
+        ready =
+          !forExport &&
+          pending?.end?.node === peer &&
+          pending?.end?.port === s.id;
       const label = s.name + (s.width > 1 ? "[" + s.width + "]" : "");
       out +=
         '<g class="pin ' +
@@ -1874,11 +1979,15 @@ function draw() {
     }
     out += "</g></g>";
   }
-  terminals = pinTerminals();
+  const pins = pinTerminals();
   for (const j of sheet().junctions ?? [])
-    terminals.push({ pt: [j.x, j.y], end: endpoint(junctionNode, j.id) });
-  for (const t of terminals) {
-    const degree = degrees.get(idKey(t.end.node, t.end.port)) ?? 0,
+    pins.push({ pt: [j.x, j.y], end: endpoint(junctionNode, j.id) });
+  if (!forExport) {
+    terminals = pins;
+    routes = wireRoutes;
+  }
+  for (const t of pins) {
+    const degree = pinDegrees.get(idKey(t.end.node, t.end.port)) ?? 0,
       isJoint = t.end.node === junctionNode;
     if (
       isJoint ||
@@ -1909,15 +2018,16 @@ function draw() {
     names +
     annotations
       .filter((m) => m.kind === "text")
-      .map((m) => annotationMarkup(m, marks.has(m.id)))
+      .map((m) => annotationMarkup(m, !forExport && marks.has(m.id)))
       .join("") +
     "</g>";
-  if (pending || mode === "wire")
+  if (!forExport && (pending || mode === "wire"))
     out +=
       '<circle id="snap-marker" r="' +
       7 / camera.z +
       '" fill="none" stroke="var(--canvas-junction)" pointer-events="none" visibility="hidden"/>';
   if (
+    !forExport &&
     !layout.length &&
     !sheet().links.length &&
     !sheet().annotations?.length &&
@@ -1926,11 +2036,10 @@ function draw() {
   )
     out =
       '<text text-anchor="middle" x="0" y="0" font-size="15" fill="#617862">双击空白处创建模块，或从左侧选择器件</text>';
-  if (drag?.kind === "drawMark")
+  if (!forExport && drag?.kind === "drawMark")
     out += annotationMarkup(drag.mark, false, true);
-  if (drag?.box) out += marqueeMarkup(drag.box);
-  world.innerHTML = out;
-  transform();
+  if (!forExport && drag?.box) out += marqueeMarkup(drag.box);
+  return out;
 }
 function transform() {
   scene.toggleAttribute("data-wiring", mode === "wire" || !!pending);
@@ -2492,7 +2601,7 @@ scene.oncontextmenu = (e) => {
     render();
     const m = sheet().annotations.find((a) => a.id === markId);
     popup(e.clientX, e.clientY, [
-      ...(m.kind === "text" ? [["编辑文字与样式", () => editText(m)]] : []),
+      m.kind === "text" ? ["编辑文字与样式", () => editText(m)] : ["标记样式", () => editLineStyle(m, false)],
       ["删除所选标记与对象", remove],
     ]);
     return;
@@ -2529,6 +2638,7 @@ scene.oncontextmenu = (e) => {
     edge = w.dataset.wire;
     render();
     popup(e.clientX, e.clientY, [
+      ["导线属性", () => editLineStyle(selectedWire(), true)],
       ["编辑总线切片", () => slice(selectedWire())],
       ["删除连线", remove],
     ]);

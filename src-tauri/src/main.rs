@@ -1,4 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#[cfg(target_os = "windows")]
+mod picker;
+#[cfg(target_os = "linux")]
+#[path = "picker_linux.rs"]
 mod picker;
 use std::collections::HashSet;
 use std::io::Write;
@@ -68,7 +72,7 @@ fn remember_project(window: tauri::Window, path: PathBuf) -> Result<(), String> 
 
 #[tauri::command]
 async fn open_project(window: tauri::Window) -> Result<Option<(PathBuf, String)>, String> {
-    let Some(path) = picker::choose(&window, None, None)? else {
+    let Some(path) = picker::choose(&window, None, None, "json")? else {
         return Ok(None);
     };
     let contents = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
@@ -98,8 +102,12 @@ async fn save_project(
             .and_then(Path::file_name)
             .and_then(|s| s.to_str())
             .unwrap_or(&name);
-        let Some(path) =
-            picker::choose(&window, Some(suggested), authorized.and_then(Path::parent))?
+        let Some(path) = picker::choose(
+            &window,
+            Some(suggested),
+            authorized.and_then(Path::parent),
+            "json",
+        )?
         else {
             return Ok(None);
         };
@@ -117,11 +125,62 @@ async fn write_json(
     contents: String,
 ) -> Result<Option<PathBuf>, String> {
     serde_json::from_str::<serde_json::Value>(&contents).map_err(|e| e.to_string())?;
-    let Some(path) = picker::choose(&window, Some(&name), None)? else {
+    let Some(path) = picker::choose(&window, Some(&name), None, "json")? else {
         return Ok(None);
     };
     atomic_write(&path, contents.as_bytes())?;
     Ok(Some(path))
+}
+
+#[tauri::command]
+async fn write_diagram(
+    window: tauri::Window,
+    name: String,
+    format: String,
+    data: String,
+) -> Result<Option<PathBuf>, String> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    if !matches!(format.as_str(), "png" | "svg" | "pdf") {
+        return Err("导出格式无效。".into());
+    }
+    let bytes = STANDARD.decode(data).map_err(|e| e.to_string())?;
+    const PNG_HEADER: &[u8] = &[137, 80, 78, 71, 13, 10, 26, 10];
+    let valid = match format.as_str() {
+        "png" => bytes.starts_with(PNG_HEADER),
+        "pdf" => bytes.starts_with(b"%PDF-"),
+        "svg" => bytes.starts_with(b"<svg "),
+        _ => false,
+    };
+    if !valid {
+        return Err("导出的图纸数据无效。".into());
+    }
+    let Some(path) = picker::choose(&window, Some(&name), None, &format)? else {
+        return Ok(None);
+    };
+    atomic_write(&path, &bytes)?;
+    Ok(Some(path))
+}
+
+#[tauri::command]
+fn open_release_page() -> Result<(), String> {
+    const URL: &str = "https://github.com/asddddd28/EasyArch/releases/latest";
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        use std::os::windows::process::CommandExt;
+        let mut command = std::process::Command::new("rundll32.exe");
+        command
+            .args(["url.dll,FileProtocolHandler", URL])
+            .creation_flags(0x08000000);
+        command
+    };
+    #[cfg(target_os = "linux")]
+    let mut command = {
+        let mut command = std::process::Command::new("xdg-open");
+        command.arg(URL);
+        command
+    };
+    command.spawn().map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -164,6 +223,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             open_project,
             write_json,
+            write_diagram,
+            open_release_page,
             save_project,
             remember_project,
             project_title,
