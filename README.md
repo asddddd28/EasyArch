@@ -21,8 +21,8 @@ cd EasyArch
 
 ## 安装桌面包
 
-- **Windows x64**：双击 `EasyArch-0.9.2-windows-x64.msi`，安装后从开始菜单启动。需要 Microsoft Edge WebView2 Runtime。
-- **Linux amd64**：在安装包所在目录执行 `sudo apt install ./easyarch_0.9.2_amd64.deb`。安装后可从应用菜单或终端运行 `easyarch`。APT 会处理 WebKitGTK 4.1 和文件对话框所需的 Zenity 等依赖。
+- **Windows x64**：双击 `EasyArch-0.9.3-windows-x64.msi`，安装后从开始菜单启动。需要 Microsoft Edge WebView2 Runtime。
+- **Linux amd64**：在安装包所在目录执行 `sudo apt install ./easyarch_0.9.3_amd64.deb`。安装后可从应用菜单或终端运行 `easyarch`。APT 会处理 WebKitGTK 4.1 和文件对话框所需的 Zenity 等依赖。
 
 在安装了稳定版 Rust、Python 3、C/C++ 构建工具、`pkg-config`、WebKitGTK 4.1、Ayatana AppIndicator、libxdo 开发包和 `dpkg-dev` 的 amd64 Linux 环境，从项目根目录执行 `bash packaging/debian.sh` 即可重新生成 DEB。Windows 安装包定义在 `packaging/windows.wxs`，使用 WiX 3 构建。
 
@@ -30,7 +30,7 @@ cd EasyArch
 
 打开「设置 → 打开操作教学」，或点击左侧「操作指南与快捷键」。可以跟着 8 位直通模块练习放置器件、手动画线、切换 HDL 和导出网表，也可直接跳到需要的章节。关闭教学后再打开，会回到本次会话上次阅读的位置。
 
-桌面版在教学的「在 Codex 中使用 EasyArch Skill」一节提供离线导出。发布页另附同版 `EasyArch-0.9.2-skill.zip`，源码位于 [skills/easyarch](skills/easyarch)。解压后将整个 `easyarch` 文件夹放到用户目录的 `.codex/skills/`（自定义配置使用 `$CODEX_HOME/skills/`），即可在 Codex 中使用 `$easyarch`。
+桌面版在教学的「在 Codex 中使用 EasyArch Skill」一节提供离线导出。发布页另附同版 `EasyArch-0.9.3-skill.zip`，源码位于 [skills/easyarch](skills/easyarch)。解压后将整个 `easyarch` 文件夹放到用户目录的 `.codex/skills/`（自定义配置使用 `$CODEX_HOME/skills/`），即可在 Codex 中使用 `$easyarch`。
 
 ## 导出图纸与检查更新
 
@@ -72,7 +72,7 @@ cd EasyArch
 
 ## 模块复用与符号
 
-- **定义和实例**：模块定义管理接口、符号和内部设计。编辑定义会更新同定义的全部实例。实例保留自己的名称、位置和旋转角度；右键「转为独立定义」后即可单独修改。
+- **定义和实例**：模块定义管理接口、符号和内部设计。编辑定义会更新同定义的全部实例。Ctrl+C / Ctrl+V 粘贴的每个模块都有独立的定义和内部电路，复制 IN_1 后会依次使用 IN_2、IN_3 等可用名称。要让接口或符号联动，右键选择「放置同定义实例」。实例保留自己的名称、位置和旋转角度；右键「转为独立定义」后即可单独修改。
 - **元件库**：基础器件、功能器件、工程模块和用户模块可独立折叠。搜索时会展开匹配项。用户库支持跨工程复用，可通过「＋」新建，或从工程模块的右键菜单加入。
 - **自定义符号**：在属性检查器点击「编辑符号与引脚位置」。可以绘制直线、曲线、矩形、椭圆、自由线和文字；用选择工具拖动图元、引脚和脚名，也可以框选后一起移动。拖动虚线边框右下角或输入宽高可调整符号范围。点击「应用并返回」会更新同定义的实例。
 - **名称与位置**：引脚数量、名称、方向、位宽和名称显示开关集中在模块属性中设置，接线端和脚名的位置在符号编辑器中调整。实例名称可在电路画布上直接拖动或隐藏。

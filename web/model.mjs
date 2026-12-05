@@ -40,6 +40,38 @@ export const blank = (name = "未命名设计") => ({
   defs: [],
 });
 export const defOf = (p, id) => p.defs.find((d) => d.id === id);
+
+// Reserve names that other members of this selection can keep on the target sheet.
+export function preparePastedInstances(project, sheet, copied) {
+  const used = new Set(sheet.nodes.map((n) => n.label));
+  const reserved = new Set([...used, ...copied.nodes.map((n) => n.label)]);
+  const definitions = new Map(copied.defs.map((d) => [d.id, d]));
+  function cloneDefinition(id, copies) {
+    if (copies.has(id)) return copies.get(id);
+    const definition = structuredClone(definitions.get(id));
+    definition.id = uid();
+    copies.set(id, definition.id);
+    for (const child of definition.body?.nodes ?? [])
+      child.def = cloneDefinition(child.def, copies);
+    project.defs.push(definition);
+    return definition.id;
+  }
+  for (const n of copied.nodes) {
+    if (used.has(n.label)) {
+      const suffix = /_(\d+)$/.exec(n.label);
+      const base = suffix ? n.label.slice(0, suffix.index) : n.label;
+      const width = suffix?.[1].length ?? 1;
+      let index = suffix ? BigInt(suffix[1]) + 1n : 2n;
+      do {
+        n.label = base + "_" + String(index++).padStart(width, "0");
+      } while (reserved.has(n.label));
+    }
+    used.add(n.label);
+    reserved.add(n.label);
+    // Sharing within a hierarchy is intentional. Each pasted root owns its copy.
+    n.def = cloneDefinition(n.def, new Map());
+  }
+}
 export const junctionNode = "$junction";
 export const boundary = "$interface";
 export function portOf(p, g, owner, e) {

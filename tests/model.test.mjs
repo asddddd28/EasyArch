@@ -10,9 +10,47 @@ import {
   wire,
   boundary,
   node,
+  preparePastedInstances,
   graph,
   parsePins,
 } from "../web/model.mjs";
+
+test("pasted names continue numbered suffixes and reserve free names across sheets", () => {
+  const d = { id: "port" };
+  function labels(existing, incoming) {
+    const copied = { defs: [d], nodes: incoming.map(label => ({ label, def: d.id })) };
+    preparePastedInstances({ defs: [] }, { nodes: existing.map(label => ({ label })) }, copied);
+    return copied.nodes.map(n => n.label);
+  }
+  assert.deepEqual(labels(["IN_1"], ["IN_1"]), ["IN_2"]);
+  assert.deepEqual(labels(["IN_1", "IN_2", "IN_4"], ["IN_1", "IN_2"]), ["IN_3", "IN_5"]);
+  assert.deepEqual(labels(["IN_1"], ["IN_1", "IN_2"]), ["IN_3", "IN_2"]);
+  assert.deepEqual(labels(["DATA_IN_009", "CPU32"], ["DATA_IN_009", "CPU32", "OUT_7"]),
+    ["DATA_IN_010", "CPU32_2", "OUT_7"]);
+});
+
+test("each pasted instance owns its interfaces, symbol, HDL and nested definitions", () => {
+  const p = adderExample();
+  const source = p.root.nodes.find(n => p.defs.find(d => d.id === n.def)?.body?.nodes.length);
+  const copied = structuredClone({ defs: p.defs, nodes: [source, source] });
+  // Matching a multi-selection of two distinct instances of the same definition.
+  copied.nodes[1] = structuredClone(source);
+  preparePastedInstances(p, p.root, copied);
+  const [original, first, second] = [source, ...copied.nodes].map(n => p.defs.find(d => d.id === n.def));
+  assert.equal(new Set([original.id, first.id, second.id]).size, 3);
+  const children = [original, first, second].map(d => p.defs.find(c => c.id === d.body.nodes[0].def));
+  assert.equal(new Set(children.map(d => d.id)).size, 3);
+  assert.equal(first.body.nodes[0].def, first.body.nodes[1].def);
+  assert.deepEqual(first.body.links, original.body.links);
+  children[1].pins[0].name = "private_pin";
+  first.hdlBody = "/* private */";
+  first.symbol = { width: 100 };
+  for (const other of [children[0], children[2]]) assert.notEqual(other.pins[0].name, "private_pin");
+  for (const other of [original, second]) {
+    assert.notEqual(other.hdlBody, first.hdlBody);
+    assert.notDeepEqual(other.symbol, first.symbol);
+  }
+});
 
 test("eight shared instances preserve all bus slices and each carry connection", () => {
   const project = JSON.parse(JSON.stringify(adderExample()));

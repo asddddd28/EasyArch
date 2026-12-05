@@ -53,6 +53,7 @@ import {
   definition,
   graph,
   node,
+  preparePastedInstances,
   endpoint,
   wire,
   blank,
@@ -1021,14 +1022,10 @@ function pasteSelection() {
   const copied = structuredClone(clipboard);
   edit(() => {
     clearSelection();
-    for (const d of copied.defs) if (!defOf(p, d.id)) p.defs.push(d);
+    preparePastedInstances(p, g, copied);
     for (const n of copied.nodes) {
       map.set(n.id, uid());
       n.id = map.get(n.id);
-      const base = n.label;
-      let i = 2;
-      while (g.nodes.some((v) => v.label === n.label))
-        n.label = base + "_" + i++;
       n.x += offset;
       n.y += offset;
       g.nodes.push(n);
